@@ -14,6 +14,7 @@ from app.extractors import (
     source_type_for_filename,
 )
 from app.limits import MAX_SOURCE_CONTENT_CHARS, MAX_UPLOAD_BYTES
+from app.llm import get_llm_provider
 from app.repositories import (
     ChunkRepository,
     MessageRepository,
@@ -278,19 +279,13 @@ class ChatService:
             citation_from_chunk(chunk, score)
             for chunk, score in retrieved
         ]
-        if citations:
-            evidence_preview = " ".join(
-                citation["quote"] for citation in citations[:2]
-            )
-            answer = (
-                "Retrieval preview answer based on cited source chunks: "
-                f"{evidence_preview}"
-            )
-        else:
-            answer = (
-                "Retrieval preview answer: no relevant enabled source chunks found. "
-                f"Question: {question}"
-            )
+        try:
+            answer = get_llm_provider().generate_answer(question, citations)
+        except RuntimeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
 
         try:
             user_message = self.messages.create(

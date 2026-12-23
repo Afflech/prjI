@@ -206,6 +206,8 @@ Tien do 2026-10-28:
 
 ### Phase 5 - Docker va Gemini
 
+Trang thai: In progress (code va config da xong; chua build/start Docker stack va chua test Gemini API that).
+
 Muc tieu:
 
 - Dong goi app de demo de hon va them LLM provider that.
