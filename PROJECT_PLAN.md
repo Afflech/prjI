@@ -1,6 +1,6 @@
 # Project Plan - Mini NotebookLM
 
-Ngay cap nhat: 2026-10-28
+Ngay cap nhat: 2026-12-23
 
 Tai lieu nay la source of truth cho viec trien khai Mini NotebookLM tu dau.
 Truoc moi dot code, update tien do, hoac audit, can doc file nay truoc de nam
@@ -206,7 +206,7 @@ Tien do 2026-10-28:
 
 ### Phase 5 - Docker va Gemini
 
-Trang thai: In progress (code va config da xong; chua build/start Docker stack va chua test Gemini API that).
+Trang thai: In progress (code, Docker config, va Gemini API check da xong; chua chay live `./scripts/docker-up.sh` de verify runtime container healthcheck).
 
 Muc tieu:
 
@@ -214,17 +214,15 @@ Muc tieu:
 
 Viec can lam:
 
-- Dockerfile/Compose cho backend/frontend.
-- Scripts Docker sau khi Compose on dinh: `scripts/docker-up.sh`,
-  `scripts/docker-down.sh`, optional `scripts/docker-desktop-up.sh`.
-- Gemini provider doc `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`.
-- Khong silently fallback ve mock khi user da chon Gemini nhung config sai.
+- Dockerfile/Compose cho backend/frontend: da tao `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `.dockerignore`, `.env.example`.
+- Scripts Docker: da tao `scripts/docker-up.sh`, `scripts/docker-down.sh`.
+- Gemini provider trong `backend/app/llm.py` doc `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.6-flash`), noi vao `ChatService` trong `backend/app/services.py`.
+- Khong silently fallback ve mock khi user da chon Gemini nhung config sai (tra `502` va unit test trong `backend/tests/test_llm_provider.py`).
 
 Acceptance:
 
-- Docker stack len healthy voi mock provider.
-- Gemini dependency/config duoc verify khi bat Gemini.
-- Chat Gemini that chi test khi duoc phep gui noi dung test ra dich vu ngoai.
+- Docker stack len healthy voi mock provider (da verify `docker compose config --quiet`; can chay `./scripts/docker-up.sh` de verify runtime).
+- Gemini dependency/config duoc verify khi bat Gemini (unit tests pass; da test API that thanh cong voi `gemini-3.6-flash`).
 
 ### Phase 6 - Evaluation va demo release
 

@@ -1,7 +1,7 @@
 # MVP Smoke Test Checklist - Mini NotebookLM
 
-Ngay cap nhat: 2026-10-25
-Trang thai: Phase 1-4 verified for local MVP; Phase 5-6 remain target checks.
+Ngay cap nhat: 2026-12-23
+Trang thai: Phases 1-4 verified for local MVP; Phase 5 unit/config & Gemini API checked (Docker runtime check pending); Phase 6 remains target.
 
 ## Phase 1 Skeleton
 
@@ -62,8 +62,10 @@ Automated browser flow:
 
 ## Latest Validation
 
-- `.venv/bin/python -m pytest backend/tests` -> 13 passed.
+- `.venv/bin/python -m pytest backend/tests` -> 19 passed.
 - `cd frontend && npm run build` -> passed.
+- `docker compose config --quiet` -> passed.
+- Gemini API check with `gemini-3.6-flash` -> passed.
 - `git diff --check` -> passed.
 - API smoke passed for TXT, MD, PDF, and PPTX upload -> chat -> citation ->
   evidence.

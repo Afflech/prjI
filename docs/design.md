@@ -1,9 +1,9 @@
 # Design - Mini NotebookLM
 
-Ngay cap nhat: 2026-10-28
-Trang thai: Phase 3/4 local MVP da Done voi SQLite, pasted/TXT/MD/PDF/PPTX
-source ingestion, retrieval-preview chat, citations, chunk evidence API, va
-frontend workspace 3 cot.
+Ngay cap nhat: 2026-12-23
+Trang thai: Phases 1-4 local MVP da Done; Phase 5 (Dockerfiles/Compose va
+Gemini LLM provider) da implement va test Gemini API voi `gemini-3.6-flash`,
+chua chay live Docker stack.
 
 ## 1. Product Goal
 
@@ -22,7 +22,8 @@ Target app gom cac phan:
 - Ingestion pipeline hien chunk pasted/TXT/MD/PDF/PPTX text voi overlap, embed qua
   provider boundary, va luu metadata.
 - Retrieval layer tim chunks lien quan trong enabled ready sources.
-- LLM provider abstraction: mock truoc, Gemini sau.
+- LLM provider abstraction: `MockLLMProvider` (default) va `GeminiLLMProvider`
+  trong `backend/app/llm.py`.
 
 Luon phan biet target design voi trang thai thuc te: Phase 3 co backend
 retrieval/citation cho pasted text, TXT/MD, PDF, va PPTX; OCR chi la optional
@@ -80,11 +81,11 @@ Phase dau dung mock/retrieval-preview provider:
 - Tra loi bang preview tu retrieved chunks.
 - Van tra citations de kiem flow end-to-end.
 
-Gemini provider them sau:
+Gemini provider trong `backend/app/llm.py`:
 
-- Doc `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` tu env.
+- Doc `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` (mac dinh `gemini-3.6-flash`) tu env.
 - Khong in API key ra log.
-- Khong silently fallback ve mock neu user da chon Gemini nhung config sai.
+- Khong silently fallback ve mock neu user da chon Gemini nhung config sai (tra loi 502).
 
 ## 7. Frontend Target
 

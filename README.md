@@ -6,13 +6,15 @@ chat against enabled sources with citations back to original chunks.
 
 ## Current Status
 
-Phase 4 frontend MVP is complete for local demo. The backend exposes notebook,
-pasted source, TXT/MD/PDF/PPTX raw upload, chunking, retrieval-preview chat,
-citations, and chunk evidence APIs backed by SQLite. The frontend now provides
-the main notebook/source/chat/evidence workspace. Playwright browser tests are
-added for pasted text and Markdown upload, chat, citations, evidence, and
-disabled-source behavior. Docker and Gemini features are planned for later
-phases.
+Phases 1–4 (backend core, ingestion/retrieval, frontend MVP, Playwright E2E) are
+complete for local demo. Phase 5 code and configuration are implemented:
+- `backend/app/llm.py` adds `MockLLMProvider` (default) and `GeminiLLMProvider`
+  (default model `gemini-3.6-flash`), failing with `502` rather than silently
+  falling back to mock when misconfigured.
+- `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`,
+  `frontend/nginx.conf`, `scripts/docker-up.sh`, and `scripts/docker-down.sh`
+  package the stack (Docker Compose build/up runtime check still pending).
+- Phase 6 (evaluation dataset, top-k hit rate script, demo release) is planned.
 
 Start with:
 
@@ -28,7 +30,7 @@ Start with:
   an HTTP embedding provider abstraction.
 - Frontend: React + Vite.
 - Retrieval: chunking with overlap, Unicode token gating, and cosine scoring.
-- LLM: mock/retrieval-preview provider first, Gemini later.
+- LLM: mock/retrieval-preview provider (default) and Gemini REST provider (`LLM_PROVIDER=gemini`).
 
 ## Target MVP Features
 
@@ -105,9 +107,16 @@ Legacy `.ppt` files are not supported. PDF OCR is optional: set
 Tesseract plus Python packages `pdf2image` and `pytesseract` to attempt OCR when
 a PDF has no extractable text.
 
-Embedding configuration:
+Embedding and LLM configuration (see `.env.example`):
 
 ```bash
+# LLM provider (default: mock)
+LLM_PROVIDER=mock
+# Or use Gemini:
+# LLM_PROVIDER=gemini
+# GEMINI_API_KEY=...
+# GEMINI_MODEL=gemini-3.6-flash
+
 # Default, offline and used by tests
 EMBEDDING_PROVIDER=hash
 
@@ -116,6 +125,15 @@ EMBEDDING_PROVIDER=openai
 EMBEDDING_API_KEY=...
 EMBEDDING_MODEL=text-embedding-3-small
 EMBEDDING_BASE_URL=https://api.openai.com/v1/embeddings
+```
+
+Docker:
+
+```bash
+cp .env.example .env
+./scripts/docker-up.sh
+# Stop stack:
+./scripts/docker-down.sh
 ```
 
 Frontend:

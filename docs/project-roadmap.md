@@ -1,7 +1,7 @@
 # Project Roadmap - Mini NotebookLM
 
-Ngay cap nhat: 2026-10-25
-Trang thai: Roadmap cho du an moi.
+Ngay cap nhat: 2026-12-23
+Trang thai: Phases 1-4 Done; Phase 5 In progress (code & Gemini API verified, Docker runtime pending); Phase 6 Planned.
 
 ## Phase 0 - Project Docs Baseline
 
@@ -97,17 +97,19 @@ Tien do:
 
 ## Phase 5 - Docker And Gemini
 
-Trang thai: Planned.
+Trang thai: In progress.
 
 Muc tieu:
 
-- Docker/Compose cho app.
-- Gemini provider sau khi mock/RAG on dinh.
+- Docker/Compose cho app (`docker-compose.yml`, `backend/Dockerfile`,
+  `frontend/Dockerfile`, `frontend/nginx.conf`, `scripts/docker-up.sh`,
+  `scripts/docker-down.sh`).
+- Gemini provider (`backend/app/llm.py`, `backend/tests/test_llm_provider.py`).
 
 Acceptance:
 
-- Docker stack healthy voi mock provider.
-- Gemini config/dependency duoc verify khi bat Gemini.
+- Docker stack healthy voi mock provider (da check `docker compose config --quiet`; can chay `./scripts/docker-up.sh` de xac nhan runtime).
+- Gemini config/dependency duoc verify khi bat Gemini (unit tests pass; da verify live API voi `gemini-3.6-flash`).
 
 ## Phase 6 - Evaluation And Demo Release
 
