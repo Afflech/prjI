@@ -1,0 +1,135 @@
+%PDF-1.3
+%‚„œ”
+1 0 obj
+<<
+/Producer (pypdf)
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Count 4
+/Kids [ 5 0 R 7 0 R 9 0 R 11 0 R ]
+>>
+endobj
+3 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+4 0 obj
+<<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+>>
+endobj
+5 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 612 792 ]
+/Parent 2 0 R
+/Contents 6 0 R
+>>
+endobj
+6 0 obj
+<<
+/Length 441
+>>
+stream
+BT /F1 11 Tf 15 TL 72 720 Td (Graph algorithms. Breadth first search \(BFS\) explores a graph level by level using a) Tj T* (queue. Starting from a source vertex it visits all neighbors first, then the) Tj T* (neighbors of those neighbors. In an unweighted graph BFS finds the shortest path,) Tj T* (measured in number of edges, from the source to every reachable vertex. With an) Tj T* (adjacency list BFS runs in O\(V + E\) time.) Tj T* ET
+endstream
+endobj
+7 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 612 792 ]
+/Parent 2 0 R
+/Contents 8 0 R
+>>
+endobj
+8 0 obj
+<<
+/Length 514
+>>
+stream
+BT /F1 11 Tf 15 TL 72 720 Td (Depth first search \(DFS\) goes as deep as possible along each branch before) Tj T* (backtracking. It can be implemented with recursion or with an explicit stack. DFS is) Tj T* (used to detect cycles, to find connected components and to produce a topological) Tj T* (order. A topological sort of a directed acyclic graph lists the vertices so that) Tj T* (every edge goes from an earlier vertex to a later one, which is useful for scheduling) Tj T* (tasks with dependencies.) Tj T* ET
+endstream
+endobj
+9 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 612 792 ]
+/Parent 2 0 R
+/Contents 10 0 R
+>>
+endobj
+10 0 obj
+<<
+/Length 541
+>>
+stream
+BT /F1 11 Tf 15 TL 72 720 Td (Dijkstra algorithm computes single source shortest paths in a graph with non negative) Tj T* (edge weights. It repeatedly picks the unvisited vertex with the smallest tentative) Tj T* (distance from a priority queue and relaxes its outgoing edges. With a binary heap it) Tj T* (runs in O\(\(V + E\) log V\). Dijkstra gives wrong answers when some edges have negative) Tj T* (weight. Bellman-Ford handles negative weights by relaxing every edge V - 1 times and) Tj T* (can also detect a negative cycle.) Tj T* ET
+endstream
+endobj
+11 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 612 792 ]
+/Parent 2 0 R
+/Contents 12 0 R
+>>
+endobj
+12 0 obj
+<<
+/Length 463
+>>
+stream
+BT /F1 11 Tf 15 TL 72 720 Td (A minimum spanning tree connects all vertices of a weighted undirected graph with the) Tj T* (smallest total edge weight. Kruskal algorithm sorts the edges by weight and adds an) Tj T* (edge whenever it does not create a cycle, using a disjoint set union structure to) Tj T* (check this quickly. Prim algorithm grows the tree from one vertex and always adds the) Tj T* (cheapest edge that connects the tree to a new vertex.) Tj T* ET
+endstream
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000054 00000 n 
+0000000132 00000 n 
+0000000181 00000 n 
+0000000251 00000 n 
+0000000383 00000 n 
+0000000875 00000 n 
+0000001007 00000 n 
+0000001572 00000 n 
+0000001705 00000 n 
+0000002298 00000 n 
+0000002432 00000 n 
+trailer
+<<
+/Size 13
+/Root 3 0 R
+/Info 1 0 R
+>>
+startxref
+2947
+%%EOF

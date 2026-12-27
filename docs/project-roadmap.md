@@ -1,7 +1,7 @@
 # Project Roadmap - Mini NotebookLM
 
 Ngay cap nhat: 2026-12-27
-Trang thai: Phases 1-4 Done; Phase 5 In progress (code & Gemini API verified, Docker runtime pending); Phase 6 Planned. 2026-12-27: refactor toi gian code (xem `PROJECT_PLAN.md` muc 8).
+Trang thai: Phases 1-4 Done; Phase 5 Done (`reports/phase-5.md`); Phase 6 Done (offline). 2026-12-27: refactor toi gian code (xem `PROJECT_PLAN.md` muc 8).
 
 ## Phase 0 - Project Docs Baseline
 
@@ -96,7 +96,8 @@ Tien do:
 
 ## Phase 5 - Docker And Gemini
 
-Trang thai: In progress.
+Trang thai: Done (2026-12-27), Gemini live OK voi `gemini-3.6-flash`.
+E2E Phase 4: 2 passed.
 
 Muc tieu:
 
@@ -108,11 +109,12 @@ Muc tieu:
 Acceptance:
 
 - Docker stack healthy voi mock provider (da check `docker compose config --quiet`; can chay `./scripts/docker-up.sh` de xac nhan runtime).
-- Gemini config/dependency duoc verify khi bat Gemini (unit tests pass; da verify live API voi `gemini-3.6-flash`).
+- Gemini config/dependency duoc verify khi bat Gemini (unit tests pass; 2026-12-27 verify live API voi `gemini-3.6-flash`).
 
 ## Phase 6 - Evaluation And Demo Release
 
-Trang thai: Planned.
+Trang thai: Done (2026-12-27). Hit@3 96%, Hit@1 71%, MRR 0.82 tren 28 cau
+(`reports/phase-6-eval.md`); checklist demo `docs/demo-checklist.md`.
 
 Muc tieu:
 

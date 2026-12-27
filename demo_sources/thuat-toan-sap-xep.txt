@@ -1,0 +1,17 @@
+THUẬT TOÁN SẮP XẾP
+
+Sắp xếp nổi bọt (bubble sort) lặp lại việc so sánh hai phần tử kề nhau và đổi chỗ nếu chúng sai thứ tự. Sau mỗi lượt, phần tử lớn nhất của đoạn chưa sắp xếp nổi lên cuối mảng. Độ phức tạp trường hợp xấu nhất là O(n^2). Nếu một lượt không có lần đổi chỗ nào thì mảng đã sắp xếp và thuật toán có thể dừng sớm.
+
+Sắp xếp chọn (selection sort) ở mỗi bước tìm phần tử nhỏ nhất trong đoạn chưa sắp xếp rồi đưa nó về đầu đoạn. Thuật toán luôn thực hiện khoảng n^2/2 phép so sánh nhưng chỉ tối đa n-1 lần đổi chỗ. Sắp xếp chọn không ổn định.
+
+Sắp xếp chèn (insertion sort) lấy từng phần tử và chèn nó vào đúng vị trí trong phần đầu mảng đã được sắp xếp, giống cách xếp bài trên tay. Thuật toán chạy rất nhanh với mảng gần như đã sắp xếp, khi đó chỉ mất O(n). Trường hợp xấu nhất vẫn là O(n^2).
+
+Sắp xếp trộn (merge sort) dùng chiến lược chia để trị: chia mảng thành hai nửa, sắp xếp đệ quy từng nửa rồi trộn hai nửa đã sắp xếp lại với nhau. Độ phức tạp luôn là O(n log n) ở mọi trường hợp, nhưng cần thêm O(n) bộ nhớ phụ cho bước trộn. Sắp xếp trộn là thuật toán ổn định.
+
+Sắp xếp nhanh (quick sort) chọn một phần tử làm chốt (pivot), phân hoạch mảng sao cho các phần tử nhỏ hơn chốt nằm bên trái và lớn hơn chốt nằm bên phải, rồi sắp xếp đệ quy hai phần. Trung bình mất O(n log n). Nếu luôn chọn chốt tệ, ví dụ phần tử đầu tiên của mảng đã sắp xếp, độ phức tạp suy biến thành O(n^2). Chọn chốt ngẫu nhiên giúp tránh trường hợp xấu này.
+
+Sắp xếp vun đống (heap sort) xây dựng một đống cực đại (max heap) từ mảng, sau đó liên tục lấy phần tử ở gốc đống đưa về cuối mảng và vun lại đống. Thuật toán mất O(n log n) và sắp xếp tại chỗ, không cần bộ nhớ phụ, nhưng không ổn định.
+
+Sắp xếp đếm (counting sort) không dựa trên so sánh. Thuật toán đếm số lần xuất hiện của mỗi giá trị khóa rồi dùng các số đếm để đặt phần tử vào đúng vị trí. Độ phức tạp là O(n + k) với k là khoảng giá trị của khóa, nên chỉ hiệu quả khi khóa là số nguyên trong khoảng nhỏ.
+
+Một thuật toán sắp xếp được gọi là ổn định nếu các phần tử có khóa bằng nhau giữ nguyên thứ tự tương đối như ban đầu. Tính ổn định quan trọng khi sắp xếp nhiều lần theo các tiêu chí khác nhau, ví dụ sắp xếp sinh viên theo tên rồi theo điểm.

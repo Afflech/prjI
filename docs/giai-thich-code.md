@@ -20,7 +20,7 @@ Mỗi đoạn được dùng trở thành một **citation** để người dùn
 | `backend/app/db.py` | ~75 | Schema 4 bảng, mở kết nối, đổi row -> dict |
 | `backend/app/ingest.py` | ~95 | Đọc TXT/MD/PDF/PPTX, cắt chunk, lưu source + chunk |
 | `backend/app/retrieval.py` | ~85 | Tách từ, hash embedding, cosine, tìm top 3 |
-| `backend/app/llm.py` | ~75 | Mock answer hoặc gọi Gemini |
+| `backend/app/llm.py` | ~110 | Mock hoặc gọi Gemini; thử lại khi lỗi tạm thời |
 | `frontend/src/api.js` | ~20 | Hàm `api()` gọi backend, ném lỗi nếu status không OK |
 | `frontend/src/App.jsx` | ~250 | Toàn bộ giao diện 3 cột + state |
 
@@ -134,6 +134,22 @@ Giá trị do người dùng gửi lên (`id`, `title`...) luôn đi qua tham s�
 chọn Gemini mà thiếu key thì báo lỗi luôn, không âm thầm dùng mock, tránh người dùng tưởng đó là
 câu trả lời của AI.
 
+**`send_with_retry` làm gì? Sao không thử lại mọi lỗi?**
+Gemini đôi khi trả 503 (quá tải), 500 (lỗi nội bộ) hoặc 429 (gửi quá nhanh): lỗi **tạm thời**, đợi chút gọi lại là được.
+Nên chờ 2 giây rồi 4 giây (lần sau chờ lâu hơn để server kịp hồi), tối đa 3 lần. Lỗi 400/403
+(sai key) hay 404 (sai tên model) thì gọi lại bao nhiêu lần cũng sai, nên báo lỗi ngay.
+Đã thấy thật: một lần gọi bị lỗi 2 lần, lần thứ 3 thành công.
+Bỏ đoạn này thì người dùng thấy lỗi 502 mỗi khi Gemini quá tải.
+
+**`ERROR_MESSAGES` và đoạn `if not text` để làm gì?**
+`ERROR_MESSAGES` đổi mã HTTP sang câu tiếng Việt dễ hiểu (404 → "sai tên model", 429 → "vượt giới hạn
+lượt gọi") để hiện lên giao diện, vẫn giữ mã số để debug. `if not text` chặn câu trả lời rỗng: thiếu nó
+thì một tin nhắn trống bị lưu vào lịch sử chat.
+
+**Vì sao bắt riêng `TimeoutError`?**
+Quá 60 giây Python ném `TimeoutError`, không phải `HTTPError`. Không bắt thì lỗi lọt ra ngoài
+thành 500 (lỗi của app), trong khi thật ra là dịch vụ bên ngoài chậm, nên phải là 502.
+
 **Vì sao gửi API key qua header `x-goog-api-key` chứ không để trong URL?**
 URL hay bị ghi vào log/proxy, nên để key trong URL dễ lộ.
 
@@ -156,6 +172,13 @@ Chạy `init_db()` đúng một lần khi server khởi động, để tạo b�
 Ghép 2 đoạn trích tốt nhất thành câu trả lời. Nhờ vậy demo và test chạy offline, không cần API key,
 và kết quả luôn giống nhau nên test được.
 
+**Vì sao gửi trọn chunk cho LLM chứ không chỉ một đoạn ngắn?** (bug có thật, đã sửa)
+Trước đây `quote` bị cắt 240 ký tự. Hỏi "Khi nào Dijkstra sai?" thì Gemini trả lời "không tìm thấy",
+vì câu "...gives wrong answers when some edges have negative weight" nằm ở cuối chunk, bị cắt mất.
+Retrieval tìm **đúng** chunk, nhưng LLM chỉ thấy **một nửa**. Mock LLM không lộ lỗi này, phải test
+với Gemini thật mới thấy. Chunk chỉ tối đa 90 từ nên gửi trọn vẫn rẻ.
+(Test: `test_llm_prompt_gets_whole_chunk`.)
+
 **PPTX/PDF lấy số trang thế nào?**
 `enumerate(pages, start=1)` đánh số từ 1, bỏ trang rỗng. PDF scan (chỉ có ảnh) không có text
 nên báo lỗi 400.
@@ -166,17 +189,39 @@ Mỗi khi đổi notebook đang chọn thì tải lại nguồn và lịch sử 
 **Frontend: hàm `run()` làm gì?**
 Bọc mọi lời gọi API: bật `busy` để khóa nút (tránh bấm 2 lần), bắt lỗi để hiện thông báo, xong thì tắt `busy`.
 
-## 6. Hạn chế (nên chủ động nói)
+## 6. Đánh giá chất lượng (eval/)
+
+- `demo_sources/`: 4 tài liệu mẫu. `eval/make_demo_sources.py` sinh PDF/PPTX từ text viết sẵn.
+- `eval/questions.json`: 28 câu, mỗi câu ghi **đáp án**: file, trang, và một cụm từ phải có trong chunk đúng.
+- `eval/run_eval.py`: nạp tài liệu vào DB tạm, gọi **đúng hàm `search()` của app**, rồi đếm:
+  - **Hit@1**: chunk đúng đứng đầu → 71%.
+  - **Hit@3**: chunk đúng nằm trong 3 citation → **96%** (câu keyword 100%, câu paraphrase 88%).
+  - **MRR**: trung bình 1/vị trí đúng (đúng ở hạng 1 → 1, hạng 2 → 0.5, hạng 3 → 0.33, không có → 0) → 0.82.
+
+**Vì sao chia câu keyword / paraphrase?** Để đo trung thực: câu keyword dùng đúng chữ trong tài liệu,
+câu paraphrase dùng từ đồng nghĩa. Kết quả cho thấy rõ hash embedding mạnh ở khớp mặt chữ, yếu ở hiểu nghĩa.
+
+**Vì sao có câu đứng hạng 2–3?** (chi tiết: `reports/phase-6-eval.md`)
+1. Không có IDF: từ phổ biến ("does", "để", "khi") được tính ngang từ khóa.
+2. Đếm tần suất thô: chunk lặp chữ "mất" nhiều lần thắng chunk đúng.
+3. Tiếng Việt tách theo âm tiết: "phần tử" thành "phần" + "tử", gặp ở khắp nơi.
+4. Không hiểu nghĩa: "cân đối" khác "cân bằng", "gộp" khác "trộn".
+
+**Cải thiện thế nào?** Thêm stopword/IDF (BM25) chỉ cần sửa `retrieval.py`; hoặc thay `embed()`
+bằng model embedding thật. Sau đó chạy lại `eval/run_eval.py` để so trước/sau.
+`backend/tests/test_eval.py` đảm bảo sửa xong không bị tệ đi.
+
+## 7. Hạn chế (nên chủ động nói)
 
 - Hash embedding chỉ so **từ giống nhau**, không hiểu **nghĩa** ("ô tô" khác "xe hơi").
   Muốn tốt hơn thì thay `embed()` bằng model embedding thật; phần còn lại giữ nguyên.
 - `search` duyệt toàn bộ chunk (O(n)); dữ liệu lớn thì cần vector index (FAISS...).
 - Không có đăng nhập; chưa hỗ trợ DOCX, URL, PDF scan (OCR).
 
-## 7. Chạy và kiểm tra
+## 8. Chạy và kiểm tra
 
 ```bash
 ./scripts/backend.sh                       # backend :8000
 cd frontend && npm run dev                 # giao diện :5173
-.venv/bin/python -m pytest backend/tests   # 18 test
+.venv/bin/python -m pytest backend/tests   # 28 test
 ```

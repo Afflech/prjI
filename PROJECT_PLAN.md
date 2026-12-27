@@ -204,10 +204,12 @@ Tien do 2026-10-28:
   file rieng trong system temp, va xoa database sau run.
 - Playwright dependency da duoc cai tu cache; chua chay E2E vi Chromium chua co
   san va moi truong khong tai duoc browser binary.
+- 2026-12-27: da cai Chromium, `npm run test:e2e` -> 2 passed.
 
 ### Phase 5 - Docker va Gemini
 
-Trang thai: In progress (code, Docker config, va Gemini API check da xong; chua chay live `./scripts/docker-up.sh` de verify runtime container healthcheck).
+Trang thai: Done (2026-12-27: Docker stack healthy, API + UI qua nginx OK,
+Gemini live OK; xem `reports/phase-5.md`).
 
 Muc tieu:
 
@@ -217,15 +219,18 @@ Viec can lam:
 
 - Dockerfile/Compose cho backend/frontend: da tao `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml`, `.dockerignore`, `.env.example`.
 - Scripts Docker: da tao `scripts/docker-up.sh`, `scripts/docker-down.sh`.
-- Gemini provider trong `backend/app/llm.py` doc `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.6-flash`), noi vao `ChatService` trong `backend/app/services.py`.
+- Gemini provider trong `backend/app/llm.py` doc `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.6-flash`), noi vao ham `generate_answer()`.
 - Khong silently fallback ve mock khi user da chon Gemini nhung config sai (tra `502` va unit test trong `backend/tests/test_llm_provider.py`).
 
 Acceptance:
 
 - Docker stack len healthy voi mock provider (da verify `docker compose config --quiet`; can chay `./scripts/docker-up.sh` de verify runtime).
-- Gemini dependency/config duoc verify khi bat Gemini (unit tests pass; da test API that thanh cong voi `gemini-3.6-flash`).
+- Gemini dependency/config duoc verify khi bat Gemini (unit tests pass; 2026-12-27 goi API chat that thanh cong voi `gemini-3.6-flash` va `gemini-2.5-flash`; `gemini-2.0-flash` tra 404). Sua bug prompt chi nhan 240 ky tu dau cua chunk (`reports/phase-5.md`).
 
 ### Phase 6 - Evaluation va demo release
+
+Trang thai: Done (2026-12-27) cho phan offline; Docker/E2E/Gemini live con ton
+dong o Phase 4/5 vi can mang.
 
 Muc tieu:
 
@@ -244,6 +249,17 @@ Acceptance:
 - Co bao cao evaluation co so lieu.
 - Co checklist demo local/Docker.
 - Co danh sach viec con ton dong truoc release.
+
+Tien do 2026-12-27:
+
+- `demo_sources/`: 4 tai lieu (MD, TXT tieng Viet; PDF 4 trang tieng Anh; PPTX
+  5 slide tieng Viet), PDF/PPTX sinh bang `eval/make_demo_sources.py`.
+- `eval/questions.json`: 28 cau (20 keyword, 8 paraphrase) co expected
+  source/page/evidence.
+- `eval/run_eval.py`: Hit@1, Hit@3, MRR. Ket qua: Hit@3 96% (keyword 100%,
+  paraphrase 88%), Hit@1 71%, MRR 0.82.
+- Bao cao: `reports/phase-6-eval.md`. Checklist demo + ton dong:
+  `docs/demo-checklist.md`. Regression test: `backend/tests/test_eval.py`.
 
 ## 5. Quy uoc update va audit
 

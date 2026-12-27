@@ -69,22 +69,23 @@ Automated browser flow:
 - `docker compose config --quiet` -> passed.
 - API smoke qua Vite proxy (create notebook -> upload MD ten tieng Viet -> chat
   -> citation -> evidence -> delete) -> passed.
-- Playwright E2E: selector da cap nhat theo UI moi, chua chay duoc vi thieu
-  Chromium browser binary.
-- Gemini live API: chua kiem tra lai sau refactor (doi sang header
-  `x-goog-api-key`); can mang + key.
+- Playwright E2E (`npm run test:e2e`) -> 2 passed.
+- Docker: backend + frontend healthy; API va UI qua nginx :8080 OK; log khong
+  chua `key=` (chi tiet `reports/phase-5.md`).
+- Gemini live qua API chat (upload PDF -> hoi) voi `gemini-3.6-flash` -> HTTP 200, citation trang 3.
 
 ## Phase 5 Docker/Gemini
 
-- Docker stack starts with mock provider.
-- Backend healthcheck passes in Docker.
-- Frontend can reach backend from browser.
-- Gemini mode refuses to start without required key.
-- Gemini mode does not log secret values.
+- [x] Docker stack starts with mock provider.
+- [x] Backend healthcheck passes in Docker.
+- [x] Frontend can reach backend from browser.
+- [x] Gemini mode without key returns 502 (unit test).
+- [x] Gemini key not in URL/logs (header `x-goog-api-key`; log grep 0).
+- [x] Gemini live call after refactor (`gemini-3.6-flash`, 2026-12-27).
 
 ## Phase 6 Evaluation
 
-- Evaluation set has 20-30 questions.
-- Each question has expected source/evidence.
-- Top-k hit rate script runs.
-- Report records results and known limitations.
+- [x] Evaluation set has 20-30 questions (28, `eval/questions.json`).
+- [x] Each question has expected source/page/evidence.
+- [x] Top-k hit rate script runs (`eval/run_eval.py`, cung chay trong pytest).
+- [x] Report records results and known limitations (`reports/phase-6-eval.md`).

@@ -6,6 +6,8 @@ có citation trỏ về đúng đoạn gốc (kèm số trang/slide nếu có).
 
 - **Giải thích code, ôn vấn đáp:** `docs/giai-thich-code.md`
 - **Kế hoạch / tiến độ:** `PROJECT_PLAN.md`, `docs/project-roadmap.md`
+- **Đánh giá chất lượng retrieval:** `reports/phase-6-eval.md` (Hit@3 = 96% trên 28 câu)
+- **Kịch bản demo:** `docs/demo-checklist.md`
 
 ## Tính năng
 
@@ -30,6 +32,8 @@ frontend/src/
   App.jsx       giao diện 3 cột
   api.js        hàm gọi backend
 frontend/e2e/   Playwright E2E
+demo_sources/   tài liệu mẫu để demo và đánh giá
+eval/           bộ câu hỏi + script đo Hit@k
 ```
 
 ## Chạy local
@@ -55,16 +59,18 @@ Kiểm tra:
 .venv/bin/python -m pytest backend/tests   # backend tests
 cd frontend && npm run build               # build frontend
 cd frontend && npm run test:e2e            # E2E, cần đã chạy `npx playwright install chromium`
+.venv/bin/python eval/run_eval.py          # đo chất lượng retrieval (Hit@1, Hit@3, MRR)
 ```
 
 ## Dùng Gemini
 
 ```bash
-cp .env.example .env    # điền LLM_PROVIDER=gemini và GEMINI_API_KEY
+cp .env.example .env    # điền LLM_PROVIDER=gemini và GEMINI_API_KEY (lấy ở AI Studio)
 ```
 
-Khi chạy local không qua Docker, export các biến này trước `./scripts/backend.sh`. Nếu chọn
-Gemini mà thiếu key hoặc gọi API lỗi, chat trả lỗi `502` (không âm thầm quay về mock).
+Chạy local không qua Docker thì export các biến này trước `./scripts/backend.sh`.
+Bản free hay quá tải và mỗi câu mất khoảng 13–30 giây. Lỗi tạm thời (429/500/503) được thử lại
+tối đa 3 lần; vẫn lỗi thì chat trả `502` kèm lý do dễ hiểu (không âm thầm quay về mock).
 
 ## Docker
 

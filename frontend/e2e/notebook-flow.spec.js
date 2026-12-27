@@ -27,7 +27,8 @@ test("dán nguồn -> chat -> citation -> evidence -> tắt nguồn", async ({ p
   await page.getByRole("button", { name: "[1] AVL.md" }).click();
   await expect(page.getByLabel("Bằng chứng").getByText(sourceText)).toBeVisible();
 
-  await page.getByLabel("Bật/tắt nguồn AVL.md").uncheck();
+  // click chứ không dùng uncheck(): checkbox chỉ đổi sau khi server trả về
+  await page.getByLabel("Bật/tắt nguồn AVL.md").click();
   await expect(page.getByLabel("Bật/tắt nguồn AVL.md")).not.toBeChecked();
   await ask(page, "How do AVL trees rebalance?");
   await expect(page.getByText("Không tìm thấy đoạn nào liên quan", { exact: false })).toBeVisible();

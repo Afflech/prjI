@@ -57,6 +57,9 @@ Gioi han: file 10 MB, text dan 200k ky tu, cau hoi 2000 ky tu.
   `x-goog-api-key`, prompt yeu cau chi tra loi theo doan trich va ghi `[n]`.
 - Khong co citation -> tra "Khong tim thay..." ma khong goi LLM.
 - Cau hinh sai / goi API loi -> HTTP 502, khong fallback ve mock.
+- 429/500/503 (loi tam thoi) -> cho 2s, 4s, thu toi da 3 lan; timeout 60s; ma loi doi
+  sang cau tieng Viet (`ERROR_MESSAGES`); tra loi rong / khong phai JSON -> loi.
+- LLM nhan tron chunk (khong cat) de du ngu canh.
 
 ## 7. Frontend
 

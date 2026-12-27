@@ -74,7 +74,7 @@ def search(db: sqlite3.Connection, notebook_id: int, question: str) -> list[dict
                 "source_id": row["source_id"],
                 "source_title": row["source_title"],
                 "page": row["page"],
-                "quote": row["text"][:240],
+                "quote": row["text"],  # trọn chunk (tối đa 90 từ) để LLM thấy đủ ngữ cảnh
                 "score": round(score, 4),
             }
         )

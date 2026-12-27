@@ -56,17 +56,20 @@ và câu hỏi hay gặp: `docs/giai-thich-code.md` — sửa code thì cập nh
   - `ingest.py` — `file_type`, `extract_pages` (TXT/MD/PDF/PPTX), `chunk_text`
     (90 từ, overlap 20), `save_source` (1 transaction).
   - `retrieval.py` — `tokenize`, `embed` (hash crc32, 256 chiều), `cosine`, `search` (top 3).
-  - `llm.py` — `generate_answer`: mock (mặc định) | gemini; lỗi → `RuntimeError` → 502.
+  - `llm.py` — `generate_answer`: mock (mặc định) | gemini; `send_with_retry` (429/500/503 thử lại 3 lần,
+    timeout 60s); `ERROR_MESSAGES` dịch mã lỗi; trả lời rỗng / không phải JSON → lỗi; lỗi → `RuntimeError` → 502.
+    Đã thử thêm Groq (2026-12-28) rồi gỡ vì user không tạo được tài khoản Groq.
 - **Frontend** (`frontend/src/`, React + Vite): `App.jsx` (3 cột), `api.js`, `styles.css`.
-- **Tests**: `backend/tests/test_api.py` (qua HTTP), `test_units.py` (từng hàm).
-- **E2E**: Playwright `frontend/e2e/` (chưa chạy được: thiếu Chromium).
+- **Tests**: `backend/tests/test_api.py` (qua HTTP), `test_units.py` (từng hàm), `test_eval.py` (chất lượng retrieval).
+- **Eval**: `demo_sources/` (4 file mẫu), `eval/questions.json` (28 câu), `eval/run_eval.py`, `eval/make_demo_sources.py`.
+- **E2E**: Playwright `frontend/e2e/` (2 test, pass).
 - **Docker**: `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` + `nginx.conf`.
 
 ## Lệnh thường dùng (offline)
 
 ```bash
 ./scripts/backend.sh                       # chạy backend :8000 (PORT=... để đổi)
-.venv/bin/python -m pytest backend/tests   # backend tests (hiện 18 passed)
+.venv/bin/python -m pytest backend/tests   # backend tests (hiện 28 passed)
 cd frontend && npm run dev                 # frontend dev
 cd frontend && npm run build               # build check
 cd frontend && npm run test:e2e            # E2E (cần Chromium đã cài sẵn)
@@ -94,34 +97,24 @@ git diff --check                           # check whitespace trước khi commi
 
 - Đã refactor tối giản backend/frontend (xem `PROJECT_PLAN.md` mục 8).
 
-- Phase 0–4: **Done** (backend core, ingestion/retrieval, frontend MVP, E2E spec đã viết).
-- Phase 5 (Docker + Gemini): **In progress** — code xong, unit test pass,
-  `docker compose config` pass; chưa verify runtime container.
-- Phase 6 (Evaluation + demo release): **Planned**.
+- Phase 0–4: **Done** (E2E 2 passed).
+- Phase 5 (Docker + Gemini): **Done**.
+- Phase 6 (Evaluation + demo release): **Done** (phần offline).
 
 ## Việc cần làm (TODO)
 
-### Phase 4 — còn sót
-- [ ] Chạy Playwright E2E lần đầu (`npm run test:e2e`). Bị chặn: chưa có
-      Chromium binary → **hỏi user** trước khi `npx playwright install chromium`.
-- [ ] Ghi kết quả E2E vào `docs/mvp-smoke-test.md` và report.
+### Phase 4 / 5 — đã xong E2E + Docker + Gemini (2026-12-27, `reports/phase-5.md`)
+- E2E: Chromium đã cài, `npm run test:e2e` → 2 passed.
+- Docker: `LLM_PROVIDER=mock ./scripts/docker-up.sh` → cả 2 container healthy.
+  Lưu ý `docker compose` tự đọc `.env` → không chạy `docker compose config` (không có `--quiet`)
+  vì sẽ in secret ra màn hình.
+- Gemini thật OK với `gemini-3.6-flash` (mặc định) và `gemini-2.5-flash`; `gemini-2.0-flash` → 404.
+  Key nằm trong `.env` → không tự đọc; cần test thì đưa user lệnh `! ...` tự chạy (không in key).
 
-### Phase 5 — hoàn tất Docker/Gemini
-- [ ] Chạy `./scripts/docker-up.sh` (cần mạng để kéo image → **hỏi user**),
-      verify healthcheck backend + frontend đều `healthy` với mock provider.
-- [ ] Verify từ browser: frontend (`:8080`) gọi được backend qua nginx proxy.
-- [ ] Kiểm tra lại Gemini live sau refactor (key giờ gửi qua header) — cần mạng + key, **hỏi user**.
-- [ ] Smoke checklist Phase 5: Gemini mode thiếu key → lỗi rõ ràng (502);
-      xác nhận không log giá trị secret.
-- [ ] Viết `reports/phase-5.md`, chuyển Phase 5 sang Done trong plan/roadmap/docs.
-
-### Phase 6 — Evaluation và demo release
-- [ ] Tạo demo sources trong `demo_sources/` (TXT/MD/PDF/PPTX, có tiếng Việt).
-- [ ] Tạo bộ 20–30 câu hỏi evaluation trong `eval/`, mỗi câu gắn expected
-      source / page / evidence.
-- [ ] Viết script đo top-k hit rate (chạy offline với hash embedding, dùng DB tạm).
-- [ ] Viết báo cáo evaluation có số liệu + known limitations vào `reports/`.
-- [ ] Checklist demo local và Docker; danh sách việc tồn đọng trước release.
+### Phase 6 — Evaluation và demo release: **Done** (2026-12-27)
+- Kết quả: `reports/phase-6-eval.md` (Hit@3 96%, Hit@1 71%, MRR 0.82). Demo: `docs/demo-checklist.md`.
+- Sửa retrieval → chạy lại `eval/run_eval.py`, cập nhật báo cáo; `test_eval.py` chặn hồi quy.
+- [ ] (Tùy chọn, chỉ khi user yêu cầu) stopword/IDF trong `retrieval.py` để tăng Hit@1.
 
 ### Known limitations (chấp nhận, chỉ cải thiện nếu user yêu cầu)
 - Retrieval bằng hash embedding + token gate còn thô, ranking chunk chưa tốt.
