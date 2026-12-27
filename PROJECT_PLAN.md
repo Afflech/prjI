@@ -1,6 +1,6 @@
 # Project Plan - Mini NotebookLM
 
-Ngay cap nhat: 2026-12-27
+Ngay cap nhat: 2026-12-28
 
 Tai lieu nay la source of truth cho viec trien khai Mini NotebookLM tu dau.
 Truoc moi dot code, update tien do, hoac audit, can doc file nay truoc de nam
@@ -143,7 +143,7 @@ Viec can lam:
 - Ho tro pasted text va TXT/MD/PDF/PPTX upload.
 - PDF text extraction voi page metadata neu co.
 - PPTX text extraction khong yeu cau slide citation metadata.
-- OCR optional fallback cho PDF scan khi `OCR_ENABLED=1` va dependency local co
+- (Da bo khi refactor 2026-12-27) OCR optional fallback cho PDF scan khi `OCR_ENABLED=1` va dependency local co
   san.
 - Chunking co overlap va metadata source/page neu co.
 - Unicode tokenizer cho tieng Viet va text khong phai ASCII.
@@ -319,6 +319,6 @@ Giai thich chi tiet: `docs/giai-thich-code.md`.
 - Gemini key gui qua header `x-goog-api-key` thay vi query string.
 - Chat API tra `{answer, citations}`; frontend tai lai `/messages` sau moi cau hoi.
 - Frontend gom con `App.jsx` + `api.js`, CSS co ban.
-- Validation: `pytest backend/tests` 18 passed; `npm run build` pass; smoke API
-  qua Vite proxy pass. Playwright E2E da cap nhat selector nhung chua chay duoc
-  vi thieu Chromium (can mang de cai).
+- Validation luc refactor: `pytest backend/tests` 18 passed; `npm run build` pass;
+  smoke API qua Vite proxy pass. Sau do (2026-12-27/28): E2E 2 passed, Docker
+  healthy, Gemini that OK; test hien tai 28 passed (xem `docs/mvp-smoke-test.md`).

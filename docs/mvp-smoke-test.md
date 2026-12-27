@@ -1,6 +1,6 @@
 # MVP Smoke Test Checklist - Mini NotebookLM
 
-Ngay cap nhat: 2026-12-27
+Ngay cap nhat: 2026-12-28
 Trang thai: Phases 1-4 verified for local MVP; Phase 5 unit/config & Gemini API checked (Docker runtime check pending); Phase 6 remains target.
 
 ## Phase 1 Skeleton
@@ -60,19 +60,16 @@ Automated browser flow:
 - The suite has been added and Playwright is installed; its first run still
   needs a Chromium browser binary.
 
-## Latest Validation (2026-12-27, sau refactor toi gian)
+## Latest Validation (2026-12-28)
 
-- `.venv/bin/python -m pytest backend/tests` -> 18 passed (TXT/MD/PDF/PPTX upload,
-  page/slide number, disabled source, rejected uploads, Gemini 502, rollback,
-  cascade delete, chunking, embedding).
-- `cd frontend && npm run build` -> passed.
-- `docker compose config --quiet` -> passed.
-- API smoke qua Vite proxy (create notebook -> upload MD ten tieng Viet -> chat
-  -> citation -> evidence -> delete) -> passed.
-- Playwright E2E (`npm run test:e2e`) -> 2 passed.
-- Docker: backend + frontend healthy; API va UI qua nginx :8080 OK; log khong
-  chua `key=` (chi tiet `reports/phase-5.md`).
-- Gemini live qua API chat (upload PDF -> hoi) voi `gemini-3.6-flash` -> HTTP 200, citation trang 3.
+- `.venv/bin/python -m pytest backend/tests` -> 28 passed (API flow, TXT/MD/PDF/PPTX
+  upload, page/slide number, disabled source, rejected uploads, rollback, cascade,
+  chunking, embedding, Gemini retry/errors, retrieval quality).
+- `cd frontend && npm run build` -> passed; `npm run test:e2e` -> 2 passed.
+- `.venv/bin/python eval/run_eval.py` -> Hit@3 96%, Hit@1 71%, MRR 0.82.
+- Docker: backend + frontend healthy; API va UI qua nginx :8080 OK.
+- Gemini that (`gemini-3.6-flash`): HTTP 200, citation dung trang; sai model -> 502
+  "sai ten model".
 
 ## Phase 5 Docker/Gemini
 

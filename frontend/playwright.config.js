@@ -49,7 +49,7 @@ export default defineConfig({
       env: {
         PYTHONPATH: backendDir,
         NOTEBOOKLM_DB_PATH: databasePath,
-        EMBEDDING_PROVIDER: "hash",
+        LLM_PROVIDER: "mock", // E2E luôn chạy offline, không gọi Gemini dù shell có đặt biến
       },
     },
     {

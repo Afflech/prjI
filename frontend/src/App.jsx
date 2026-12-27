@@ -221,6 +221,7 @@ export default function App() {
               </div>
             </div>
           ))}
+          {busy && <p className="muted">Đang xử lý...</p>}
         </div>
 
         <form onSubmit={sendQuestion} className="row">

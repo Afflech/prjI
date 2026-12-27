@@ -1,6 +1,6 @@
 # Project Roadmap - Mini NotebookLM
 
-Ngay cap nhat: 2026-12-27
+Ngay cap nhat: 2026-12-28
 Trang thai: Phases 1-4 Done; Phase 5 Done (`reports/phase-5.md`); Phase 6 Done (offline). 2026-12-27: refactor toi gian code (xem `PROJECT_PLAN.md` muc 8).
 
 ## Phase 0 - Project Docs Baseline
@@ -86,13 +86,11 @@ Tien do:
   chips, evidence panel, va Vite API proxy da duoc implement.
 - Audit fixes cho UX no-citation, evidence state, composer layout, va reload
   state da duoc implement.
-- Playwright E2E flow da duoc them cho notebook -> pasted source -> chat ->
-  citation -> evidence va disabled-source behavior. Dependency da co; chua chay
-  suite vi Chromium browser binary chua tai duoc trong moi truong nay.
+- Playwright E2E flow cho notebook -> pasted source -> chat -> citation ->
+  evidence va disabled-source behavior: 2 passed (2026-12-27).
 - Build frontend, backend regression tests, va smoke API pass.
 - TXT/MD/PDF/PPTX citation/evidence flow da duoc verify. Retrieval quality van
-  la known limitation; Playwright E2E da co nhung chua duoc chay vi thieu
-  Chromium browser binary.
+  la known limitation (do bang `eval/run_eval.py`).
 
 ## Phase 5 - Docker And Gemini
 

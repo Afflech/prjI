@@ -26,11 +26,9 @@ Hướng dẫn cho Claude Code khi làm việc trong repo này. Đọc hết fil
   - `pip install ...`, `npm install` / `npm ci`
   - `npx playwright install chromium`
   - `./scripts/docker-up.sh` / `docker compose build|pull` (kéo base image)
-  - Chạy backend với `LLM_PROVIDER=gemini` hoặc `EMBEDDING_PROVIDER=openai`
-    (gọi API thật ra ngoài)
+  - Chạy backend/test với `LLM_PROVIDER=gemini` (gọi API thật ra ngoài)
   - `git push`, `gh ...`
-- Mặc định làm việc offline: `LLM_PROVIDER=mock`, `EMBEDDING_PROVIDER=hash`.
-  Test phải chạy được không cần mạng.
+- Mặc định làm việc offline: `LLM_PROVIDER=mock`. Test phải chạy được không cần mạng.
 
 ## Dự án là gì
 
@@ -58,7 +56,7 @@ và câu hỏi hay gặp: `docs/giai-thich-code.md` — sửa code thì cập nh
   - `retrieval.py` — `tokenize`, `embed` (hash crc32, 256 chiều), `cosine`, `search` (top 3).
   - `llm.py` — `generate_answer`: mock (mặc định) | gemini; `send_with_retry` (429/500/503 thử lại 3 lần,
     timeout 60s); `ERROR_MESSAGES` dịch mã lỗi; trả lời rỗng / không phải JSON → lỗi; lỗi → `RuntimeError` → 502.
-    Đã thử thêm Groq (2026-12-28) rồi gỡ vì user không tạo được tài khoản Groq.
+    (Đã thử thêm Groq 2026-12-28 rồi gỡ: user không tạo được tài khoản Groq.)
 - **Frontend** (`frontend/src/`, React + Vite): `App.jsx` (3 cột), `api.js`, `styles.css`.
 - **Tests**: `backend/tests/test_api.py` (qua HTTP), `test_units.py` (từng hàm), `test_eval.py` (chất lượng retrieval).
 - **Eval**: `demo_sources/` (4 file mẫu), `eval/questions.json` (28 câu), `eval/run_eval.py`, `eval/make_demo_sources.py`.
@@ -72,7 +70,8 @@ và câu hỏi hay gặp: `docs/giai-thich-code.md` — sửa code thì cập nh
 .venv/bin/python -m pytest backend/tests   # backend tests (hiện 28 passed)
 cd frontend && npm run dev                 # frontend dev
 cd frontend && npm run build               # build check
-cd frontend && npm run test:e2e            # E2E (cần Chromium đã cài sẵn)
+cd frontend && npm run test:e2e            # E2E, Chromium đã cài (2 passed)
+.venv/bin/python eval/run_eval.py          # đo retrieval: Hit@1 / Hit@3 / MRR
 docker compose config --quiet              # validate compose, không cần mạng
 git diff --check                           # check whitespace trước khi commit
 ```
@@ -93,29 +92,27 @@ git diff --check                           # check whitespace trước khi commi
   guide, production deploy) nếu user chưa yêu cầu.
 - Commit/push chỉ khi user yêu cầu. Không commit `.env`.
 
-## Trạng thái hiện tại (2026-12-27)
+## Trạng thái hiện tại (2026-12-28)
 
-- Đã refactor tối giản backend/frontend (xem `PROJECT_PLAN.md` mục 8).
+Cả 6 phase đều **Done** (code, test, báo cáo đã commit + push).
 
-- Phase 0–4: **Done** (E2E 2 passed).
-- Phase 5 (Docker + Gemini): **Done**.
-- Phase 6 (Evaluation + demo release): **Done** (phần offline).
+| Phase | Bằng chứng |
+|---|---|
+| 0–4 MVP local + E2E | `npm run test:e2e` 2 passed |
+| 5 Docker + Gemini | `reports/phase-5.md`: 2 container healthy; Gemini thật OK (`gemini-3.6-flash`) |
+| 6 Evaluation + demo | `reports/phase-6-eval.md` (Hit@3 96%, Hit@1 71%, MRR 0.82); `docs/demo-checklist.md` |
 
-## Việc cần làm (TODO)
+Lưu ý khi làm tiếp:
+- `docker compose` tự đọc `.env` → chỉ dùng `docker compose config --quiet` (bản không `--quiet` in secret).
+- Test Gemini thật: key ở `.env`. Chỉ nạp `.env` vào lệnh test khi user cho phép, không bao giờ in key;
+  hoặc đưa user lệnh `! ...` tự chạy. Gemini free hay trả 503/429 (đã có thử lại) và mất 5–30 giây/câu.
+- Sửa retrieval → chạy lại `eval/run_eval.py`, cập nhật `reports/phase-6-eval.md`; `test_eval.py` chặn hồi quy.
 
-### Phase 4 / 5 — đã xong E2E + Docker + Gemini (2026-12-27, `reports/phase-5.md`)
-- E2E: Chromium đã cài, `npm run test:e2e` → 2 passed.
-- Docker: `LLM_PROVIDER=mock ./scripts/docker-up.sh` → cả 2 container healthy.
-  Lưu ý `docker compose` tự đọc `.env` → không chạy `docker compose config` (không có `--quiet`)
-  vì sẽ in secret ra màn hình.
-- Gemini thật OK với `gemini-3.6-flash` (mặc định) và `gemini-2.5-flash`; `gemini-2.0-flash` → 404.
-  Key nằm trong `.env` → không tự đọc; cần test thì đưa user lệnh `! ...` tự chạy (không in key).
+## Việc có thể làm thêm (chỉ khi user yêu cầu)
 
-### Phase 6 — Evaluation và demo release: **Done** (2026-12-27)
-- Kết quả: `reports/phase-6-eval.md` (Hit@3 96%, Hit@1 71%, MRR 0.82). Demo: `docs/demo-checklist.md`.
-- Sửa retrieval → chạy lại `eval/run_eval.py`, cập nhật báo cáo; `test_eval.py` chặn hồi quy.
-- [ ] (Tùy chọn, chỉ khi user yêu cầu) stopword/IDF trong `retrieval.py` để tăng Hit@1.
+- Stopword/IDF (BM25) trong `retrieval.py` để tăng Hit@1 (xem phân tích lỗi trong báo cáo eval).
 
-### Known limitations (chấp nhận, chỉ cải thiện nếu user yêu cầu)
-- Retrieval bằng hash embedding + token gate còn thô, ranking chunk chưa tốt.
-- Không hỗ trợ PDF scan (OCR đã bỏ khỏi scope khi refactor).
+## Known limitations
+
+- Hash embedding chỉ so mặt chữ, không hiểu từ đồng nghĩa; tiếng Việt tách theo âm tiết.
+- Không hỗ trợ PDF scan (OCR đã bỏ khỏi scope khi refactor), DOCX, URL, đăng nhập.
