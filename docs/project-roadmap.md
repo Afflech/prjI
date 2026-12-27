@@ -1,7 +1,7 @@
 # Project Roadmap - Mini NotebookLM
 
-Ngay cap nhat: 2026-12-23
-Trang thai: Phases 1-4 Done; Phase 5 In progress (code & Gemini API verified, Docker runtime pending); Phase 6 Planned.
+Ngay cap nhat: 2026-12-27
+Trang thai: Phases 1-4 Done; Phase 5 In progress (code & Gemini API verified, Docker runtime pending); Phase 6 Planned. 2026-12-27: refactor toi gian code (xem `PROJECT_PLAN.md` muc 8).
 
 ## Phase 0 - Project Docs Baseline
 
@@ -55,10 +55,9 @@ Trang thai: Done.
 Muc tieu:
 
 - Ingest pasted text va TXT/MD/PDF/PPTX upload.
-- PDF citation giu page metadata neu extract duoc.
-- OCR la optional fallback cho PDF scan, khong bat buoc cho base MVP.
-- Chunking, Unicode retrieval, embedding provider abstraction, citation/evidence
-  API.
+- PDF/PPTX citation giu so trang/slide.
+- PDF scan (chi co anh) bao loi ro rang; OCR ngoai scope.
+- Chunking, Unicode retrieval, hash embedding, citation/evidence API.
 
 Acceptance:
 

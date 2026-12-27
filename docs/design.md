@@ -1,110 +1,69 @@
 # Design - Mini NotebookLM
 
-Ngay cap nhat: 2026-12-23
-Trang thai: Phases 1-4 local MVP da Done; Phase 5 (Dockerfiles/Compose va
-Gemini LLM provider) da implement va test Gemini API voi `gemini-3.6-flash`,
-chua chay live Docker stack.
+Ngay cap nhat: 2026-12-27
+Trang thai: Local MVP Done; da refactor toi gian (xem `PROJECT_PLAN.md` muc 8).
+Giai thich chi tiet tung ham: `docs/giai-thich-code.md`.
 
 ## 1. Product Goal
 
-Mini NotebookLM giup sinh vien hoi dap tren tai lieu hoc tap cua minh. Moi cau
-tra loi can dua tren source da them vao notebook va co citation de kiem chung.
+Sinh vien hoi dap tren tai lieu hoc tap cua minh. Moi cau tra loi dua tren source
+da them vao notebook va co citation de kiem chung.
 
-## 2. Architecture Overview
+## 2. Architecture
 
-Target app gom cac phan:
+```
+React (frontend/src/App.jsx) --HTTP/JSON--> FastAPI (backend/app/main.py) --> SQLite
+                                               |- ingest.py     extract + chunk + save
+                                               |- retrieval.py  tokenize + embed + search
+                                               |- llm.py        mock | gemini
+```
 
-- Frontend React/Vite cho thao tac notebook, source, chat, va evidence panel.
-  Phase 4 hien co workspace 3 cot cho local MVP.
-- Backend FastAPI cung cap REST API. Phase 3 hien co `/health`, notebook,
-  pasted source, TXT/MD/PDF/PPTX raw upload, chat, va evidence endpoints.
-- SQLite luu notebooks, sources, chunks, messages.
-- Ingestion pipeline hien chunk pasted/TXT/MD/PDF/PPTX text voi overlap, embed qua
-  provider boundary, va luu metadata.
-- Retrieval layer tim chunks lien quan trong enabled ready sources.
-- LLM provider abstraction: `MockLLMProvider` (default) va `GeminiLLMProvider`
-  trong `backend/app/llm.py`.
+- `main.py`: khai bao toan bo REST API, validate input bang Pydantic, SQL truc tiep
+  cho CRUD don gian.
+- `db.py`: schema, `connect()` (bat `PRAGMA foreign_keys`), `to_dict()`.
+- Moi request mo mot ket noi SQLite qua `Depends(get_db)`.
 
-Luon phan biet target design voi trang thai thuc te: Phase 3 co backend
-retrieval/citation cho pasted text, TXT/MD, PDF, va PPTX; OCR chi la optional
-fallback cho PDF scan khi local tool co san.
+## 3. Database
 
-## 3. Backend Target
+- `notebooks(id, title, created_at)`
+- `sources(id, notebook_id, title, type, enabled, created_at)`
+- `chunks(id, source_id, page, text, embedding)`
+- `messages(id, notebook_id, role, content, citations, created_at)`
 
-Backend se co cac nhom API chinh:
+Khoa ngoai `ON DELETE CASCADE`: xoa notebook/source thi du lieu con tu xoa theo.
 
-- Health: kiem tra service song.
-- Notebooks: create, list, rename, delete.
-- Sources: paste/upload, list, enable/disable, delete.
-- Chat: nhan cau hoi theo notebook, retrieve context, tra answer va citations.
-- Evidence: lay chunk goc theo citation.
+## 4. Ingestion
 
-SQLite target tables:
+1. `file_type()` tu duoi file: txt/md/markdown/pdf/pptx; khac -> 415.
+2. `extract_pages()` -> list `(page, text)`. PDF dung `pypdf` (page = so trang),
+   PPTX dung `python-pptx` (page = so slide), TXT/MD decode UTF-8 (page = None).
+3. `chunk_text()` cat 90 tu/chunk, overlap 20 tu.
+4. `save_source()` luu source + chunk + embedding trong mot transaction.
 
-- `notebooks`: metadata notebook.
-- `sources`: source title, type, status, enabled flag, error neu failed.
-- `chunks`: source id, page neu co, text, embedding/vector id.
-- `messages`: notebook id, role, content, citations JSON, created time.
+Gioi han: file 10 MB, text dan 200k ky tu, cau hoi 2000 ky tu.
 
-## 4. Ingestion Target
+## 5. Retrieval
 
-Order trien khai:
+- Hash embedding 256 chieu: moi token bam bang `crc32` vao mot o, dem, chuan hoa L2.
+- Chi xet chunk thuoc notebook va source `enabled = 1`.
+- Loc chunk khong co token chung voi cau hoi (tranh va cham hash).
+- Diem = cosine (= tich vo huong vi da chuan hoa); lay top 3 lam citation
+  `{chunk_id, source_id, source_title, page, quote, score}`.
 
-1. Pasted text.
-2. TXT/MD files.
-3. PDF text extraction.
-4. PPTX text extraction.
+## 6. LLM
 
-Chunking se co overlap de giam mat ngu canh. PDF citation can giu page number
-neu extract duoc. PPTX MVP khong yeu cau slide number trong citation.
+- `LLM_PROVIDER=mock` (mac dinh): ghep 2 doan trich tot nhat, chay offline.
+- `LLM_PROVIDER=gemini`: goi `generateContent` bang `urllib`, key qua header
+  `x-goog-api-key`, prompt yeu cau chi tra loi theo doan trich va ghi `[n]`.
+- Khong co citation -> tra "Khong tim thay..." ma khong goi LLM.
+- Cau hinh sai / goi API loi -> HTTP 502, khong fallback ve mock.
 
-## 5. Retrieval Target
+## 7. Frontend
 
-MVP dung provider abstraction: local hash embeddings la fallback offline cho
-test/demo; HTTP embedding provider co the bat bang env khi can provider that.
-Retrieval target:
+3 cot: notebook + nguon | chat | bang chung. Mot component `App` giu state; ham
+`run()` bao moi loi goi API (busy + error). `api.js` la wrapper `fetch`.
 
-- Chi retrieve chunks thuoc notebook dang chat.
-- Chi retrieve sources co `enabled = true`.
-- Bo qua source chua ready hoac failed.
-- Dung Unicode tokenizer, token overlap gate va cosine stdlib hien tai;
-  FAISS/NumPy co the them sau neu can.
+## 8. Non-goals
 
-Citation target gom chunk id, source id, source title, page neu co, va quote
-ngan de UI hien evidence.
-
-## 6. LLM Target
-
-Phase dau dung mock/retrieval-preview provider:
-
-- Khong can API key.
-- Tra loi bang preview tu retrieved chunks.
-- Van tra citations de kiem flow end-to-end.
-
-Gemini provider trong `backend/app/llm.py`:
-
-- Doc `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` (mac dinh `gemini-3.6-flash`) tu env.
-- Khong in API key ra log.
-- Khong silently fallback ve mock neu user da chon Gemini nhung config sai (tra loi 502).
-
-## 7. Frontend Target
-
-UI target gom 3 cot:
-
-- Sources: notebooks va source list.
-- Chat: message history, composer, loading/error state.
-- Evidence: citation detail va chunk text.
-
-Phase 4 da implement UI day du cho local MVP. Playwright E2E da duoc them cho
-flow notebook -> source -> chat -> citation -> evidence va disabled-source
-behavior; chua chay suite vi Chromium browser binary chua co san va khong tai
-duoc trong moi truong hien tai.
-
-## 8. Non-goals For Early MVP
-
-- OCR mac dinh/bat buoc cho PDF scan; OCR chi optional fallback khi duoc cau hinh.
-- DOCX ingestion.
-- URL ingestion.
-- Auth/user accounts.
-- Production deployment.
-- Study guide tu dong va saved notes.
+OCR cho PDF scan, DOCX, URL ingestion, auth, production deployment, study guide,
+saved notes.

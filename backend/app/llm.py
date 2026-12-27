@@ -1,136 +1,75 @@
+"""Sinh câu trả lời từ câu hỏi + các citation đã tìm được.
+
+Chọn provider bằng biến môi trường LLM_PROVIDER:
+  - mock   (mặc định): không gọi AI, ghép lại các đoạn trích -> chạy offline, dùng để test/demo.
+  - gemini           : gọi Gemini REST API, cần GEMINI_API_KEY.
+Nếu chọn gemini mà cấu hình sai thì báo lỗi, KHÔNG âm thầm quay về mock.
+"""
+
 import json
 import os
 import urllib.error
 import urllib.request
-from typing import Any, Protocol
+
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+NO_EVIDENCE = "Không tìm thấy đoạn nào liên quan trong các nguồn đang bật."
 
 
-DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
-GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+def generate_answer(question: str, citations: list[dict]) -> str:
+    """Hàm duy nhất bên ngoài cần gọi. Lỗi cấu hình/gọi API -> RuntimeError."""
+    if not citations:
+        return NO_EVIDENCE
+
+    provider = os.environ.get("LLM_PROVIDER", "mock").strip().lower()
+    if provider == "mock":
+        return mock_answer(citations)
+    if provider == "gemini":
+        return gemini_answer(question, citations)
+    raise RuntimeError(f"LLM_PROVIDER không hợp lệ: {provider}")
 
 
-class LLMProvider(Protocol):
-    def generate_answer(
-        self,
-        question: str,
-        citations: list[dict[str, Any]],
-    ) -> str:
-        pass
+def mock_answer(citations: list[dict]) -> str:
+    """Trả lời giả: ghép 2 đoạn trích tốt nhất."""
+    return "Theo tài liệu: " + " ... ".join(c["quote"] for c in citations[:2])
 
 
-class MockLLMProvider:
-    def generate_answer(
-        self,
-        question: str,
-        citations: list[dict[str, Any]],
-    ) -> str:
-        if citations:
-            evidence_preview = " ".join(
-                citation["quote"] for citation in citations[:2]
-            )
-            return (
-                "Retrieval preview answer based on cited source chunks: "
-                f"{evidence_preview}"
-            )
-        return (
-            "Retrieval preview answer: no relevant enabled source chunks found. "
-            f"Question: {question}"
-        )
-
-
-def _build_prompt(question: str, citations: list[dict[str, Any]]) -> str:
-    context_lines = []
-    for index, citation in enumerate(citations, start=1):
-        source_title = citation.get("source_title", "Unknown source")
-        page = citation.get("page")
-        page_label = f" (page {page})" if page is not None else ""
-        quote = citation.get("quote", "")
-        context_lines.append(f"[{index}] {source_title}{page_label}: {quote}")
-    context = "\n".join(context_lines)
+def build_prompt(question: str, citations: list[dict]) -> str:
+    """Prompt yêu cầu model CHỈ trả lời dựa trên các đoạn trích, và đánh dấu nguồn [1], [2]..."""
+    sources = "\n".join(
+        f"[{i}] {c['source_title']}" + (f" (trang {c['page']})" if c["page"] else "") + f": {c['quote']}"
+        for i, c in enumerate(citations, start=1)
+    )
     return (
-        "You are a helpful study assistant. Answer the user's question using only "
-        "the provided source excerpts. If the excerpts do not contain the answer, "
-        "say that clearly. Cite sources using bracketed numbers like [1].\n\n"
-        f"Sources:\n{context}\n\n"
-        f"Question: {question}"
+        "Bạn là trợ lý học tập. Chỉ trả lời dựa trên các đoạn trích dưới đây. "
+        "Nếu các đoạn trích không chứa câu trả lời, hãy nói rõ là không tìm thấy. "
+        "Ghi nguồn bằng số trong ngoặc vuông như [1].\n\n"
+        f"Nguồn:\n{sources}\n\nCâu hỏi: {question}"
     )
 
 
-class GeminiLLMProvider:
-    def __init__(
-        self,
-        api_key: str,
-        model: str = DEFAULT_GEMINI_MODEL,
-        timeout_seconds: float = 30.0,
-    ):
-        self.api_key = api_key
-        self.model = model
-        self.timeout_seconds = timeout_seconds
+def gemini_answer(question: str, citations: list[dict]) -> str:
+    """Gọi Gemini generateContent bằng thư viện chuẩn urllib (không cần SDK)."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("Thiếu GEMINI_API_KEY khi LLM_PROVIDER=gemini")
+    model = os.environ.get("GEMINI_MODEL", "").strip() or "gemini-3.6-flash"
 
-    def generate_answer(
-        self,
-        question: str,
-        citations: list[dict[str, Any]],
-    ) -> str:
-        if not citations:
-            return (
-                "No relevant enabled source chunks found to answer with Gemini. "
-                f"Question: {question}"
-            )
-        url = (
-            f"{GEMINI_API_BASE_URL}/{self.model}:generateContent"
-            f"?key={self.api_key}"
-        )
-        payload = json.dumps(
-            {
-                "contents": [
-                    {
-                        "parts": [
-                            {"text": _build_prompt(question, citations)}
-                        ]
-                    }
-                ]
-            }
-        ).encode("utf-8")
-        request = urllib.request.Request(
-            url,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
-                body = response.read().decode("utf-8")
-        except urllib.error.HTTPError as exc:
-            raise RuntimeError(
-                f"Gemini API request failed with status {exc.code}"
-            ) from exc
-        except urllib.error.URLError as exc:
-            raise RuntimeError("Gemini API request failed") from exc
+    body = {"contents": [{"parts": [{"text": build_prompt(question, citations)}]}]}
+    request = urllib.request.Request(
+        GEMINI_URL.format(model=model),
+        data=json.dumps(body).encode("utf-8"),
+        # Gửi key qua header thay vì query string để key không lộ trong URL/log.
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            data = json.loads(response.read())
+    except urllib.error.URLError as error:  # HTTPError là lớp con của URLError
+        raise RuntimeError(f"Gọi Gemini thất bại: {getattr(error, 'code', error.reason)}")
 
-        data = json.loads(body)
-        candidates = data.get("candidates")
-        if not isinstance(candidates, list) or not candidates:
-            raise RuntimeError("Gemini API returned no candidates")
-        parts = candidates[0].get("content", {}).get("parts", [])
-        text = "".join(
-            part.get("text", "") for part in parts if isinstance(part, dict)
-        ).strip()
-        if not text:
-            raise RuntimeError("Gemini API returned an empty answer")
-        return text
-
-
-def get_llm_provider() -> LLMProvider:
-    provider = os.environ.get("LLM_PROVIDER", "mock").strip().lower()
-    if provider in {"mock", "preview", "local", "offline"}:
-        return MockLLMProvider()
-    if provider == "gemini":
-        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        if not api_key:
-            raise RuntimeError("GEMINI_API_KEY is required when LLM_PROVIDER=gemini")
-        model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip()
-        if not model:
-            raise RuntimeError("GEMINI_MODEL cannot be empty when LLM_PROVIDER=gemini")
-        return GeminiLLMProvider(api_key=api_key, model=model)
-    raise RuntimeError(f"Unsupported LLM_PROVIDER: {provider}")
+    try:
+        parts = data["candidates"][0]["content"]["parts"]
+        return "".join(part.get("text", "") for part in parts).strip()
+    except (KeyError, IndexError):
+        raise RuntimeError("Gemini trả về dữ liệu không hợp lệ")

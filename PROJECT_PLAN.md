@@ -1,6 +1,6 @@
 # Project Plan - Mini NotebookLM
 
-Ngay cap nhat: 2026-12-23
+Ngay cap nhat: 2026-12-27
 
 Tai lieu nay la source of truth cho viec trien khai Mini NotebookLM tu dau.
 Truoc moi dot code, update tien do, hoac audit, can doc file nay truoc de nam
@@ -28,9 +28,11 @@ Mini NotebookLM la web app phuc vu hoc tap theo mo hinh source-grounded Q&A:
   da on dinh.
 - Scope MVP gom notebook, source, ingestion co ban, retrieval, chat, citation,
   va evidence panel.
-- De ngoai MVP dau: DOCX, URL ingestion, saved notes, study guide tu dong,
-  auth, deployment production. OCR chi la optional fallback cho PDF scan khi
-  local tool duoc cau hinh.
+- De ngoai MVP dau: DOCX, URL ingestion, OCR cho PDF scan, saved notes, study
+  guide tu dong, auth, deployment production.
+- 2026-12-27: refactor toi gian de de giai thich khi van dap (xem muc 8). Bo
+  OCR fallback va OpenAI-compatible embedding provider; chi giu hash embedding
+  offline.
 
 ## 3. README target
 
@@ -42,10 +44,9 @@ Noi dung README target:
 - Ten du an: Mini NotebookLM.
 - Mo ta ngan: Project I web app cho source-grounded study Q&A.
 - Stack target:
-  - Backend: FastAPI, SQLite, local hash embeddings cho MVP, HTTP embedding
-    provider abstraction.
+  - Backend: FastAPI, SQLite, local hash embeddings (offline).
   - Frontend: React + Vite.
-  - Retrieval: chunking with overlap, FAISS khi co san, NumPy cosine fallback.
+  - Retrieval: chunking with overlap, hash embedding, cosine bang Python thuan.
 - Run target sau khi co code:
   - Manual backend bang virtualenv va `uvicorn app.main:app --reload --port 8000`.
   - Manual frontend bang `npm install` va `npm run dev`.
@@ -283,8 +284,25 @@ Quy uoc trang thai:
 
 ## 7. Assumptions
 
-- Repo bat dau tu trang thai moi, khong co backend/frontend/scripts/docs that
-  ngoai cac file plan hien tai.
 - Security co ban: khong commit `.env`, khong log API key, khong in secret trong
   bao cao.
 - Uu tien MVP co citation hon tinh nang phu.
+
+## 8. Refactor toi gian (2026-12-27)
+
+Muc tieu: code ngan, moi file mot viec, giai thich duoc tung ham khi van dap.
+Giai thich chi tiet: `docs/giai-thich-code.md`.
+
+- Backend gom tu 9 module (~1400 dong, nhieu lop Repository/Service) con 5 file
+  (~530 dong): `main.py` (API + SQL truc tiep), `db.py`, `ingest.py`,
+  `retrieval.py`, `llm.py`.
+- Schema gon: bo `sources.content/status/error`, `notebooks.updated_at`,
+  `chunks.notebook_id` (khong dung toi). DB cu khong tuong thich, can xoa
+  `backend/data/app.db` neu co.
+- PPTX citation nay co so slide (luu vao cot `page`).
+- Gemini key gui qua header `x-goog-api-key` thay vi query string.
+- Chat API tra `{answer, citations}`; frontend tai lai `/messages` sau moi cau hoi.
+- Frontend gom con `App.jsx` + `api.js`, CSS co ban.
+- Validation: `pytest backend/tests` 18 passed; `npm run build` pass; smoke API
+  qua Vite proxy pass. Playwright E2E da cap nhat selector nhung chua chay duoc
+  vi thieu Chromium (can mang de cai).

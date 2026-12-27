@@ -1,0 +1,149 @@
+"""Test toàn bộ luồng qua HTTP API: notebook -> source -> chat -> citation -> evidence."""
+
+from io import BytesIO
+
+
+def add_text(client, notebook_id, title, content):
+    return client.post(f"/api/notebooks/{notebook_id}/sources", json={"title": title, "content": content})
+
+
+def upload(client, notebook_id, filename, data):
+    return client.post(f"/api/notebooks/{notebook_id}/sources/upload", params={"filename": filename}, content=data)
+
+
+def ask(client, notebook_id, question):
+    response = client.post(f"/api/notebooks/{notebook_id}/chat", json={"question": question})
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_notebook_crud(client):
+    created = client.post("/api/notebooks", json={"title": "  Algorithms  "})
+    assert created.status_code == 201
+    notebook = created.json()
+    assert notebook["title"] == "Algorithms"  # khoảng trắng 2 đầu bị cắt
+
+    assert client.post("/api/notebooks", json={"title": "   "}).status_code == 422
+    assert [n["id"] for n in client.get("/api/notebooks").json()] == [notebook["id"]]
+
+    renamed = client.patch(f"/api/notebooks/{notebook['id']}", json={"title": "Algorithms 101"})
+    assert renamed.json()["title"] == "Algorithms 101"
+
+    assert client.delete(f"/api/notebooks/{notebook['id']}").status_code == 204
+    assert client.get(f"/api/notebooks/{notebook['id']}/messages").status_code == 404
+
+
+def test_chat_returns_citation_and_evidence(client, notebook):
+    source = add_text(client, notebook["id"], "Trees.md", "AVL trees rotate after insertions to keep the tree balanced.").json()
+    assert source["enabled"] is True
+
+    chat = ask(client, notebook["id"], "How do AVL trees stay balanced?")
+    citation = chat["citations"][0]
+    assert citation["source_id"] == source["id"]
+    assert citation["source_title"] == "Trees.md"
+    assert "AVL trees rotate" in citation["quote"]
+
+    evidence = client.get(f"/api/chunks/{citation['chunk_id']}").json()
+    assert evidence["source_id"] == source["id"]
+    assert "balanced" in evidence["text"]
+
+    history = client.get(f"/api/notebooks/{notebook['id']}/messages").json()
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert history[1]["citations"][0]["chunk_id"] == citation["chunk_id"]
+
+
+def test_disabled_source_is_not_cited(client, notebook):
+    source = add_text(client, notebook["id"], "Trees", "AVL trees rotate to stay balanced.").json()
+    client.patch(f"/api/sources/{source['id']}", json={"enabled": False})
+
+    chat = ask(client, notebook["id"], "How do AVL trees stay balanced?")
+    assert chat["citations"] == []
+    assert "Không tìm thấy" in chat["answer"]
+
+
+def test_unrelated_question_has_no_citation(client, notebook):
+    add_text(client, notebook["id"], "Museum", "We study art in an old museum.")
+    assert ask(client, notebook["id"], "AI")["citations"] == []
+
+
+def test_delete_source(client, notebook):
+    source = add_text(client, notebook["id"], "Notes", "Binary search halves the range.").json()
+    assert client.delete(f"/api/sources/{source['id']}").status_code == 204
+    assert client.get(f"/api/notebooks/{notebook['id']}/sources").json() == []
+
+
+def test_upload_markdown_vietnamese(client, notebook):
+    data = "# Đồ thị\n\nĐồ thị có đỉnh và cạnh. Thuật toán BFS duyệt các đỉnh theo lớp.".encode()
+    source = upload(client, notebook["id"], "do-thi.md", data)
+    assert source.status_code == 201
+    assert source.json()["type"] == "markdown"
+
+    citation = ask(client, notebook["id"], "BFS duyệt đồ thị như thế nào?")["citations"][0]
+    assert "Đồ thị" in citation["quote"]
+    assert citation["page"] is None
+
+
+def test_upload_pdf_keeps_page_number(client, notebook):
+    pdf = make_pdf("Smoke PDF mentions eigenvalues.")
+    assert upload(client, notebook["id"], "lecture.pdf", pdf).status_code == 201
+    citation = ask(client, notebook["id"], "What about eigenvalues?")["citations"][0]
+    assert citation["page"] == 1
+
+
+def test_upload_pptx_uses_slide_number(client, notebook):
+    from pptx import Presentation
+
+    deck = Presentation()
+    deck.slides.add_slide(deck.slide_layouts[6])  # slide 1 trống
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    slide.shapes.add_textbox(0, 0, 5_000_000, 500_000).text = "Dijkstra finds shortest paths."
+    buffer = BytesIO()
+    deck.save(buffer)
+
+    assert upload(client, notebook["id"], "slides.pptx", buffer.getvalue()).status_code == 201
+    citation = ask(client, notebook["id"], "What does Dijkstra find?")["citations"][0]
+    assert citation["page"] == 2
+
+
+def test_rejected_uploads(client, notebook):
+    assert upload(client, notebook["id"], "old.ppt", b"x").status_code == 415
+    assert upload(client, notebook["id"], "notes.docx", b"x").status_code == 415
+    assert upload(client, notebook["id"], "empty.txt", b"").status_code == 400
+    assert upload(client, notebook["id"], "latin1.txt", "café".encode("latin-1")).status_code == 400
+    assert upload(client, notebook["id"], "big.txt", b"x" * (10 * 1024 * 1024 + 1)).status_code == 413
+    assert upload(client, notebook["id"], "broken.pdf", b"not a pdf").status_code == 400
+
+
+def test_gemini_without_key_returns_502(client, notebook, monkeypatch):
+    add_text(client, notebook["id"], "Trees", "AVL trees rotate to stay balanced.")
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    response = client.post(f"/api/notebooks/{notebook['id']}/chat", json={"question": "AVL trees?"})
+    assert response.status_code == 502
+    assert "GEMINI_API_KEY" in response.json()["detail"]
+    # lỗi thì không lưu tin nhắn nào
+    assert client.get(f"/api/notebooks/{notebook['id']}/messages").json() == []
+
+
+def make_pdf(text: str) -> bytes:
+    """Tạo một file PDF 1 trang có chữ, để test mà không cần file mẫu."""
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=612, height=792)
+    font = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"),
+        NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    })
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})}
+    )
+    stream = DecodedStreamObject()
+    stream.set_data(f"BT /F1 18 Tf 72 720 Td ({text}) Tj ET".encode())
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()

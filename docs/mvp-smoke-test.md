@@ -1,6 +1,6 @@
 # MVP Smoke Test Checklist - Mini NotebookLM
 
-Ngay cap nhat: 2026-12-23
+Ngay cap nhat: 2026-12-27
 Trang thai: Phases 1-4 verified for local MVP; Phase 5 unit/config & Gemini API checked (Docker runtime check pending); Phase 6 remains target.
 
 ## Phase 1 Skeleton
@@ -35,7 +35,7 @@ Trang thai: Phases 1-4 verified for local MVP; Phase 5 unit/config & Gemini API 
 - PDF citation includes page when page metadata is available.
 - Disabled source is excluded from retrieval.
 - Ingestion failure does not leave a ready source without chunks.
-- Image-only PDF reports a clear OCR/configuration message when OCR is disabled.
+- Image-only PDF reports a clear "no text" error (400).
 
 ## Phase 4 Frontend MVP
 
@@ -60,16 +60,19 @@ Automated browser flow:
 - The suite has been added and Playwright is installed; its first run still
   needs a Chromium browser binary.
 
-## Latest Validation
+## Latest Validation (2026-12-27, sau refactor toi gian)
 
-- `.venv/bin/python -m pytest backend/tests` -> 19 passed.
+- `.venv/bin/python -m pytest backend/tests` -> 18 passed (TXT/MD/PDF/PPTX upload,
+  page/slide number, disabled source, rejected uploads, Gemini 502, rollback,
+  cascade delete, chunking, embedding).
 - `cd frontend && npm run build` -> passed.
 - `docker compose config --quiet` -> passed.
-- Gemini API check with `gemini-3.6-flash` -> passed.
-- `git diff --check` -> passed.
-- API smoke passed for TXT, MD, PDF, and PPTX upload -> chat -> citation ->
-  evidence.
-- API smoke verified PDF page metadata and unsupported `.ppt` rejection.
+- API smoke qua Vite proxy (create notebook -> upload MD ten tieng Viet -> chat
+  -> citation -> evidence -> delete) -> passed.
+- Playwright E2E: selector da cap nhat theo UI moi, chua chay duoc vi thieu
+  Chromium browser binary.
+- Gemini live API: chua kiem tra lai sau refactor (doi sang header
+  `x-goog-api-key`); can mang + key.
 
 ## Phase 5 Docker/Gemini
 
