@@ -6,7 +6,7 @@
 - [ ] `.venv/bin/python eval/run_eval.py` → có bảng số liệu (để mở khi bị hỏi "chất lượng thế nào").
 - [ ] Xóa DB cũ cho demo sạch: `rm -f backend/data/app.db`.
 - [ ] Mở sẵn `demo_sources/` trong file manager để kéo file vào.
-- [ ] Mở sẵn `docs/giai-thich-code.md` và `reports/phase-6-eval.md`.
+- [ ] Mở sẵn `reports/phase-6-eval.md` (và tài liệu ôn vấn đáp ở máy cá nhân).
 
 ## Chạy
 

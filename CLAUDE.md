@@ -46,6 +46,7 @@ audit). Tham khảo thêm `docs/design.md`, `docs/project-roadmap.md`,
 User sẽ bị **vấn đáp** về code: mỗi hàm phải giải thích được, ưu tiên code đơn giản
 viết tay được, không thêm lớp trừu tượng/thư viện thừa. Giải thích chi tiết từng hàm
 và câu hỏi hay gặp: `docs/giai-thich-code.md` — sửa code thì cập nhật file này.
+**File này chỉ ở local** (đã nằm trong `.gitignore`): không `git add -f`, không nhắc tới nó trong README/docs được push.
 
 - **Backend** (`backend/app/`, FastAPI + SQLite, venv `.venv/`):
   - `main.py` — toàn bộ REST API + Pydantic input models + SQL trực tiếp.

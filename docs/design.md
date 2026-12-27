@@ -2,7 +2,6 @@
 
 Ngay cap nhat: 2026-12-27
 Trang thai: Local MVP Done; da refactor toi gian (xem `PROJECT_PLAN.md` muc 8).
-Giai thich chi tiet tung ham: `docs/giai-thich-code.md`.
 
 ## 1. Product Goal
 

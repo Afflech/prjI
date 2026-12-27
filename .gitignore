@@ -12,3 +12,6 @@ playwright-report/
 .env.*
 !.env.example
 .pytest_cache/
+
+# Tài liệu ôn vấn đáp: chỉ giữ ở máy cá nhân, không push
+docs/giai-thich-code.md

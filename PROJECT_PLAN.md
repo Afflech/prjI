@@ -307,7 +307,7 @@ Quy uoc trang thai:
 ## 8. Refactor toi gian (2026-12-27)
 
 Muc tieu: code ngan, moi file mot viec, giai thich duoc tung ham khi van dap.
-Giai thich chi tiet: `docs/giai-thich-code.md`.
+Tai lieu on van dap giu rieng o may ca nhan, khong dua len git.
 
 - Backend gom tu 9 module (~1400 dong, nhieu lop Repository/Service) con 5 file
   (~530 dong): `main.py` (API + SQL truc tiep), `db.py`, `ingest.py`,
