@@ -16,4 +16,5 @@ def test_retrieval_quality(monkeypatch):
 
     assert len(results) >= 20
     assert keyword["hit@3"] == 1.0   # câu hỏi dùng đúng từ trong tài liệu: luôn tìm ra
-    assert overall["hit@3"] >= 0.9   # mốc đo ngày 2026-12-27: 96%
+    assert overall["hit@3"] >= 0.95  # BM25 (2026-12-28): 100%; hash embedding cũ: 96%
+    assert overall["hit@1"] >= 0.85  # BM25: 93%; hash embedding cũ: 71%

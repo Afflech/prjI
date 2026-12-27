@@ -5,7 +5,8 @@ Người dùng tạo notebook, thêm nguồn (dán text, TXT/MD/PDF/PPTX), rồi
 có citation trỏ về đúng đoạn gốc (kèm số trang/slide nếu có).
 
 - **Kế hoạch / tiến độ:** `PROJECT_PLAN.md`, `docs/project-roadmap.md`
-- **Đánh giá chất lượng retrieval:** `reports/phase-6-eval.md` (Hit@3 = 96% trên 28 câu)
+- **Đánh giá chất lượng retrieval:** `reports/phase-6-eval.md` (BM25: Hit@1 = 93%, Hit@3 = 100% trên 28 câu)
+- **Đợt cải thiện sau khi dùng thật (Gemini đọc PDF, rate limit, LaTeX):** `reports/phase-6-followup.md`
 - **Kịch bản demo:** `docs/demo-checklist.md`
 
 ## Tính năng
@@ -15,7 +16,13 @@ có citation trỏ về đúng đoạn gốc (kèm số trang/slide nếu có).
 - Bật/tắt từng nguồn: nguồn tắt không được dùng khi chat.
 - Chat có lưu lịch sử theo notebook, mỗi câu trả lời có citation `[1] [2]`.
 - Bấm citation để xem đoạn gốc ở cột "Bằng chứng".
-- LLM: `mock` (mặc định, chạy offline) hoặc `gemini`.
+- LLM: `mock` (mặc định, chạy offline) hoặc `gemini`. Với Gemini:
+  - PDF được Gemini đọc cả hình, đồ thị, công thức (không chỉ phần chữ), cắt mỗi phần 8 trang để
+    không bị timeout; upload mất vài phút tùy độ dài và hạn mức của model.
+  - Tài liệu nhỏ (dưới ~120 nghìn ký tự) được gửi nguyên cho Gemini, nên hỏi "bài này nói gì" cũng
+    trả lời được; tài liệu lớn hơn thì chỉ gửi 3 đoạn liên quan nhất (RAG, tìm bằng BM25).
+  - Câu trả lời trình bày theo dòng có thụt lề, công thức toán hiển thị bằng KaTeX.
+  - Gặp giới hạn lượt gọi (429) thì tự chờ theo thời gian Gemini yêu cầu rồi thử lại.
 
 ## Cấu trúc
 
@@ -24,8 +31,8 @@ backend/app/
   main.py       API (FastAPI)
   db.py         SQLite: schema + kết nối
   ingest.py     đọc file -> cắt chunk -> lưu
-  retrieval.py  embedding + tìm chunk liên quan
-  llm.py        sinh câu trả lời (mock / Gemini)
+  retrieval.py  tìm chunk liên quan (BM25)
+  llm.py        sinh câu trả lời, đọc PDF bằng Gemini
 backend/tests/  pytest
 frontend/src/
   App.jsx       giao diện 3 cột
@@ -69,9 +76,11 @@ Mặc định app chạy chế độ `mock` (không gọi AI). Muốn dùng Gemi
 ```
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=<key lấy ở Google AI Studio>
+GEMINI_MODEL=gemini-3.5-flash-lite   # bản free nhiều lượt nhất (500 lượt/ngày)
+GEMINI_PDF_PARALLEL=3                # đọc 3 phần PDF cùng lúc, hợp với model 15 lượt/phút
 ```
 
 ```bash
-set -a && . ./.env && set +a && ./scripts/backend.sh   # local
-./scripts/docker-up.sh                                 # Docker (tự đọc .env)
+./scripts/backend.sh     # local: script tự nạp .env
+./scripts/docker-up.sh   # Docker: compose tự đọc .env
 ```

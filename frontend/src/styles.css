@@ -25,6 +25,8 @@ h2 { font-size: 1.05rem; margin: 16px 0 8px; }
 .message { padding: 8px 10px; border-radius: 6px; line-height: 1.5; }
 .message.user { background: #eef2ff; }
 .message.assistant { background: #f7f7f7; }
+.message .line { min-height: 1.5em; }
+.message .item { padding-left: 1em; text-indent: -1em; } /* thụt lề treo cho dòng danh sách */
 .citation { margin: 6px 6px 0 0; font-size: 0.85rem; }
 
 .evidence { white-space: pre-wrap; line-height: 1.6; }

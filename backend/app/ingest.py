@@ -1,19 +1,23 @@
-"""Ingestion: biến một tài liệu thành các chunk đã có embedding, lưu vào DB.
+"""Ingestion: biến một tài liệu thành các chunk (đoạn ~90 từ), lưu vào DB.
 
-Luồng:  file/text  ->  extract_pages()  ->  chunk_text()  ->  embed()  ->  bảng chunks
+Luồng:  file/text  ->  extract_pages()  ->  chunk_text()  ->  bảng chunks
+Khi LLM_PROVIDER=gemini, PDF được Gemini đọc (cả hình, công thức) thay vì chỉ lấy chữ bằng pypdf.
 """
 
-import json
+import os
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
 
 from fastapi import HTTPException
 
-from app.retrieval import embed
+from app import llm
 
 CHUNK_SIZE = 90      # số từ trong một chunk
 CHUNK_OVERLAP = 20   # số từ lặp lại giữa 2 chunk liền nhau, để không cắt mất ngữ cảnh
+
+PDF_PAGES_PER_CALL = 8   # Gemini đọc mỗi lần 8 trang: gửi cả file 50+ trang một lần thì bị quá thời gian chờ
 
 FILE_TYPES = {".txt": "text", ".md": "markdown", ".markdown": "markdown", ".pdf": "pdf", ".pptx": "pptx"}
 
@@ -27,12 +31,22 @@ def file_type(filename: str) -> str:
 
 
 def extract_pages(kind: str, data: bytes) -> list[tuple[int | None, str]]:
-    """Lấy text từ file. Trả về list (số trang, text); TXT/MD không có trang nên page = None."""
+    """Lấy text từ file. Trả về list (số trang, text); TXT/MD không có trang nên page = None.
+
+    Gọi Gemini có thể mất 1-2 phút: main.py chạy hàm này trong thread riêng để server không bị treo.
+    Gemini lỗi -> RuntimeError (API trả 502), không âm thầm quay về pypdf.
+    """
     if kind in ("text", "markdown"):
         try:
             return [(None, data.decode("utf-8"))]
         except UnicodeDecodeError:
             raise HTTPException(400, "File TXT/MD phải dùng mã hóa UTF-8")
+
+    if kind == "pdf" and llm.provider() == "gemini":
+        pages = read_pdf_with_gemini(data)
+        if not pages:
+            raise HTTPException(400, "Gemini không đọc được nội dung nào trong file PDF")
+        return pages
 
     try:
         if kind == "pdf":
@@ -54,6 +68,39 @@ def extract_pages(kind: str, data: bytes) -> list[tuple[int | None, str]]:
     if not result:
         raise HTTPException(400, f"File {kind.upper()} không có text (có thể là bản scan/ảnh)")
     return result
+
+
+def split_pdf(data: bytes, size: int) -> list[tuple[int, bytes]]:
+    """Cắt PDF thành các file nhỏ, mỗi file `size` trang. Trả về list (số trang đầu tiên - 1, bytes)."""
+    from pypdf import PdfReader, PdfWriter
+
+    try:
+        reader = PdfReader(BytesIO(data))
+        parts = []
+        for start in range(0, len(reader.pages), size):
+            writer = PdfWriter()
+            for page in reader.pages[start : start + size]:
+                writer.add_page(page)
+            buffer = BytesIO()
+            writer.write(buffer)
+            parts.append((start, buffer.getvalue()))
+    except Exception:
+        raise HTTPException(400, "Không đọc được file PDF")
+    return parts
+
+
+def read_pdf_with_gemini(data: bytes) -> list[tuple[int, str]]:
+    """Cắt PDF thành từng phần, nhờ Gemini đọc, rồi ghép lại với số trang thật.
+
+    GEMINI_PDF_PARALLEL = số phần gửi cùng lúc (mặc định 1 = lần lượt). Đặt theo giới hạn lượt/phút
+    của model: model 5 lượt/phút để 1, model 15 lượt/phút (Flash Lite) để 3 thì upload nhanh ~3 lần.
+    Trong mỗi phần Gemini đánh số trang từ 1, nên số trang thật = số trang trong phần + `start`.
+    """
+    parts = split_pdf(data, PDF_PAGES_PER_CALL)
+    parallel = max(1, int(os.environ.get("GEMINI_PDF_PARALLEL", "1") or 1))
+    with ThreadPoolExecutor(max_workers=parallel) as pool:
+        results = pool.map(lambda part: llm.gemini_read_pdf(part[1]), parts)  # map giữ đúng thứ tự các phần
+        return [(start + page, text) for (start, _), pages in zip(parts, results) for page, text in pages]
 
 
 def chunk_text(text: str) -> list[str]:
@@ -90,7 +137,7 @@ def save_source(
         for page, text in pages:
             for chunk in chunk_text(text):
                 db.execute(
-                    "INSERT INTO chunks (source_id, page, text, embedding) VALUES (?, ?, ?, ?)",
-                    (source_id, page, chunk, json.dumps(embed(chunk))),
+                    "INSERT INTO chunks (source_id, page, text) VALUES (?, ?, ?)",
+                    (source_id, page, chunk),
                 )
     return source_id

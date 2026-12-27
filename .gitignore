@@ -15,3 +15,4 @@ playwright-report/
 
 # Tài liệu ôn vấn đáp: chỉ giữ ở máy cá nhân, không push
 docs/giai-thich-code.md
+.vscode/

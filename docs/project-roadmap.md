@@ -113,6 +113,7 @@ Acceptance:
 
 Trang thai: Done (2026-12-27). Hit@3 96%, Hit@1 71%, MRR 0.82 tren 28 cau
 (`reports/phase-6-eval.md`); checklist demo `docs/demo-checklist.md`.
+2026-12-28 doi sang BM25: Hit@1 93%, Hit@3 100%, MRR 0.96.
 
 Muc tieu:
 
@@ -122,3 +123,16 @@ Acceptance:
 
 - Co so lieu evaluation.
 - Co checklist demo local/Docker.
+
+## Sau Phase 6 - Cai thien khi dung that (2026-12-28)
+
+Trang thai: Done. Bao cao: `reports/phase-6-followup.md`.
+
+- `scripts/backend.sh` tu nap `.env`; retrieval doi sang BM25 + stopword; DB tu nang
+  cap (bo cot embedding, giu du lieu).
+- Gemini doc PDF (ca hinh, cong thuc), cat 8 trang/phan; long context cho tai lieu
+  nho (<= 120k ky tu), `keep_cited()` chi giu citation duoc nhac.
+- Rate limit ban free: cho theo `retryDelay`, 429 het luot ngay bao ngay,
+  `GEMINI_PDF_PARALLEL`; khuyen nghi Gemini 3.5 Flash Lite.
+- Cau tra loi hien theo dong co thut le, cong thuc ve bang KaTeX.
+- Kiem tra: 42 passed, E2E 2 passed, build OK; user thu that voi Flash Lite OK.

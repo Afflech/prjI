@@ -62,14 +62,22 @@ Automated browser flow:
 
 ## Latest Validation (2026-12-28)
 
-- `.venv/bin/python -m pytest backend/tests` -> 28 passed (API flow, TXT/MD/PDF/PPTX
+- `.venv/bin/python -m pytest backend/tests` -> 42 passed (API flow, TXT/MD/PDF/PPTX
   upload, page/slide number, disabled source, rejected uploads, rollback, cascade,
-  chunking, embedding, Gemini retry/errors, retrieval quality).
+  chunking, BM25, DB cu tu nang cap giu du lieu, Gemini retry/errors, Gemini doc PDF va
+  long context (gia lap), cat PDF giu so trang, doc song song, retryDelay / het luot ngay,
+  quy tac dinh dang + LaTeX trong prompt, retrieval quality).
 - `cd frontend && npm run build` -> passed; `npm run test:e2e` -> 2 passed.
-- `.venv/bin/python eval/run_eval.py` -> Hit@3 96%, Hit@1 71%, MRR 0.82.
-- Docker: backend + frontend healthy; API va UI qua nginx :8080 OK.
-- Gemini that (`gemini-3.6-flash`): HTTP 200, citation dung trang; sai model -> 502
-  "sai ten model".
+- `.venv/bin/python eval/run_eval.py` (BM25) -> Hit@1 93%, Hit@3 100%, MRR 0.96.
+- Docker (2026-12-27, truoc dot cai thien): backend + frontend healthy; API va UI qua
+  nginx :8080 OK. Sau dot cai thien moi check `docker compose config --quiet`.
+- Gemini that (`gemini-3.6-flash`, 2026-12-27): HTTP 200, citation dung trang; sai model
+  -> 502 "sai ten model".
+- Gemini that (Gemini 3.5 Flash Lite, user tu chay 2026-12-28): upload Lec09.2-DCT.pdf
+  (54 trang) qua Gemini OK; hoi tong quan bai giang va "eye diagram la gi" tra loi dung,
+  citation dung trang. Truoc do: gui ca file mot lan -> timeout; doc song song voi
+  3.6 Flash -> 429 (het 20 luot/ngay).
+- Hien thi theo dong + KaTeX: kiem tra bang anh chup Playwright voi cau tra loi mau.
 
 ## Phase 5 Docker/Gemini
 

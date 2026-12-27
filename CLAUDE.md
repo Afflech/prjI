@@ -52,13 +52,18 @@ và câu hỏi hay gặp: `docs/giai-thich-code.md` — sửa code thì cập nh
   - `main.py` — toàn bộ REST API + Pydantic input models + SQL trực tiếp.
   - `db.py` — schema 4 bảng (notebooks, sources, chunks, messages), `connect()`, `to_dict()`.
     DB path qua `NOTEBOOKLM_DB_PATH`, mặc định `backend/data/app.db`.
-  - `ingest.py` — `file_type`, `extract_pages` (TXT/MD/PDF/PPTX), `chunk_text`
+  - `ingest.py` — `file_type`, `extract_pages` (TXT/MD/PDF/PPTX; PDF + gemini → `read_pdf_with_gemini`: cắt 8 trang/phần, `GEMINI_PDF_PARALLEL` phần cùng lúc, mặc định 1), `chunk_text`
     (90 từ, overlap 20), `save_source` (1 transaction).
-  - `retrieval.py` — `tokenize`, `embed` (hash crc32, 256 chiều), `cosine`, `search` (top 3).
-  - `llm.py` — `generate_answer`: mock (mặc định) | gemini; `send_with_retry` (429/500/503 thử lại 3 lần,
+  - `retrieval.py` — `tokenize`, `keywords` (bỏ stopword Anh/Việt), `bm25_scores`, `enabled_chunks`,
+    `fits_full_context` (≤ 120k ký tự), `search` (top 3). `main.chat`: gemini + tài liệu nhỏ → gửi nguyên tài liệu.
+    (Thay hash embedding bằng BM25 ngày 2026-12-28; `db.py` có `SCHEMA_VERSION`, DB cũ tự bỏ cột embedding, giữ dữ liệu.)
+  - `llm.py` — `generate_answer` → (answer, citations): mock (mặc định) | gemini; `keep_cited` (chỉ giữ + đánh số lại
+    citation được nhắc); `gemini_read_pdf` (gửi PDF inline, nhận JSON từng trang, timeout 180s);
+    `gemini_generate`; `send_with_retry` (429/500/503 thử lại 3 lần, chờ theo `retryDelay` của Gemini, 429 hết lượt ngày → báo ngay,
     timeout 60s); `ERROR_MESSAGES` dịch mã lỗi; trả lời rỗng / không phải JSON → lỗi; lỗi → `RuntimeError` → 502.
     (Đã thử thêm Groq 2026-12-28 rồi gỡ: user không tạo được tài khoản Groq.)
-- **Frontend** (`frontend/src/`, React + Vite): `App.jsx` (3 cột), `api.js`, `styles.css`.
+- **Frontend** (`frontend/src/`, React + Vite): `App.jsx` (3 cột; `AnswerText` hiện theo dòng + thụt lề,
+  `MathText` vẽ LaTeX `$...$`/`$$...$$` bằng KaTeX), `api.js`, `styles.css`.
 - **Tests**: `backend/tests/test_api.py` (qua HTTP), `test_units.py` (từng hàm), `test_eval.py` (chất lượng retrieval).
 - **Eval**: `demo_sources/` (4 file mẫu), `eval/questions.json` (28 câu), `eval/run_eval.py`, `eval/make_demo_sources.py`.
 - **E2E**: Playwright `frontend/e2e/` (2 test, pass).
@@ -68,7 +73,7 @@ và câu hỏi hay gặp: `docs/giai-thich-code.md` — sửa code thì cập nh
 
 ```bash
 ./scripts/backend.sh                       # chạy backend :8000 (PORT=... để đổi)
-.venv/bin/python -m pytest backend/tests   # backend tests (hiện 28 passed)
+.venv/bin/python -m pytest backend/tests   # backend tests (hiện 42 passed)
 cd frontend && npm run dev                 # frontend dev
 cd frontend && npm run build               # build check
 cd frontend && npm run test:e2e            # E2E, Chromium đã cài (2 passed)
@@ -95,25 +100,31 @@ git diff --check                           # check whitespace trước khi commi
 
 ## Trạng thái hiện tại (2026-12-28)
 
-Cả 6 phase đều **Done** (code, test, báo cáo đã commit + push).
+Cả 6 phase đều **Done**. Sau đó có đợt cải thiện khi dùng thật (2026-12-28, `reports/phase-6-followup.md`).
 
 | Phase | Bằng chứng |
 |---|---|
 | 0–4 MVP local + E2E | `npm run test:e2e` 2 passed |
 | 5 Docker + Gemini | `reports/phase-5.md`: 2 container healthy; Gemini thật OK (`gemini-3.6-flash`) |
-| 6 Evaluation + demo | `reports/phase-6-eval.md` (Hit@3 96%, Hit@1 71%, MRR 0.82); `docs/demo-checklist.md` |
+| 6 Evaluation + demo | `reports/phase-6-eval.md` (BM25: Hit@1 93%, Hit@3 100%, MRR 0.96); `docs/demo-checklist.md` |
+| 6 (tiếp) dùng thật | `reports/phase-6-followup.md`: BM25, Gemini đọc PDF, long context, rate limit, KaTeX; 42 test |
 
 Lưu ý khi làm tiếp:
 - `docker compose` tự đọc `.env` → chỉ dùng `docker compose config --quiet` (bản không `--quiet` in secret).
 - Test Gemini thật: key ở `.env`. Chỉ nạp `.env` vào lệnh test khi user cho phép, không bao giờ in key;
   hoặc đưa user lệnh `! ...` tự chạy. Gemini free hay trả 503/429 (đã có thử lại) và mất 5–30 giây/câu.
+- Hạn mức free của user (AI Studio): Gemini 3.6 Flash 5 lượt/phút, 20 lượt/ngày (quá ít);
+  Gemini 3.5 Flash Lite 15 lượt/phút, 500 lượt/ngày → user dùng Lite + `GEMINI_PDF_PARALLEL=3`.
+  Mỗi lượt gọi Gemini đều tốn hạn mức: đừng gọi thật khi user chưa cho phép.
 - Sửa retrieval → chạy lại `eval/run_eval.py`, cập nhật `reports/phase-6-eval.md`; `test_eval.py` chặn hồi quy.
 
 ## Việc có thể làm thêm (chỉ khi user yêu cầu)
 
-- Stopword/IDF (BM25) trong `retrieval.py` để tăng Hit@1 (xem phân tích lỗi trong báo cáo eval).
+- Model embedding thật (hiểu nghĩa, hỏi chéo ngôn ngữ): cần mạng/API, mất tính offline.
 
 ## Known limitations
 
-- Hash embedding chỉ so mặt chữ, không hiểu từ đồng nghĩa; tiếng Việt tách theo âm tiết.
-- Không hỗ trợ PDF scan (OCR đã bỏ khỏi scope khi refactor), DOCX, URL, đăng nhập.
+- BM25 chỉ so mặt chữ: không hiểu từ đồng nghĩa, không hỏi chéo ngôn ngữ (hỏi tiếng Việt trên tài liệu
+  tiếng Anh); tiếng Việt tách theo âm tiết.
+- PDF scan chỉ đọc được khi dùng Gemini (mock dùng `pypdf`, chỉ lấy chữ). Không hỗ trợ DOCX, URL, đăng nhập.
+- Gemini đọc PDF có thể chép sai/bỏ sót; eval chỉ đo BM25, chưa đo câu trả lời của Gemini.

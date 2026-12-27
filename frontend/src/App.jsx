@@ -1,3 +1,5 @@
+import katex from "katex";
+import "katex/dist/katex.min.css";
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
 
@@ -12,7 +14,7 @@ export default function App() {
   const [newTitle, setNewTitle] = useState("");
   const [paste, setPaste] = useState({ title: "", content: "" });
   const [question, setQuestion] = useState("");
-  const [busy, setBusy] = useState(false);            // đang chờ server -> khóa nút
+  const [busy, setBusy] = useState("");               // khác rỗng = đang chờ server -> khóa nút, hiện chữ này
   const [error, setError] = useState("");
 
   const notebook = notebooks.find((n) => n.id === notebookId);
@@ -33,15 +35,15 @@ export default function App() {
   }, [notebookId]);
 
   // Chạy một tác vụ gọi API: bật busy, bắt lỗi để hiện lên màn hình
-  async function run(action) {
-    setBusy(true);
+  async function run(action, label = "Đang xử lý...") {
+    setBusy(label);
     setError("");
     try {
       await action();
     } catch (e) {
       setError(e.message);
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
@@ -108,7 +110,7 @@ export default function App() {
         body: file,
       });
       await loadNotebook(notebookId);
-    });
+    }, `Đang đọc ${file.name}... (PDF đọc bằng Gemini có thể mất vài phút)`);
   }
 
   function toggleSource(source) {
@@ -167,15 +169,15 @@ export default function App() {
         {notebook && (
           <>
             <div className="row">
-              <button onClick={renameNotebook} disabled={busy}>Đổi tên</button>
-              <button onClick={deleteNotebook} disabled={busy}>Xóa notebook</button>
+              <button onClick={renameNotebook} disabled={!!busy}>Đổi tên</button>
+              <button onClick={deleteNotebook} disabled={!!busy}>Xóa notebook</button>
             </div>
 
             <h2>Nguồn</h2>
             <label className="upload">
               Tải tệp lên (.txt .md .pdf .pptx)
               <input type="file" aria-label="Tải tệp nguồn lên" accept=".txt,.md,.markdown,.pdf,.pptx"
-                onChange={uploadFile} disabled={busy} />
+                onChange={uploadFile} disabled={!!busy} />
             </label>
 
             <form onSubmit={addText} className="stack">
@@ -191,10 +193,10 @@ export default function App() {
                 <li key={s.id} className="source">
                   <label>
                     <input type="checkbox" aria-label={`Bật/tắt nguồn ${s.title}`} checked={s.enabled}
-                      onChange={() => toggleSource(s)} disabled={busy} />
+                      onChange={() => toggleSource(s)} disabled={!!busy} />
                     {s.title} <small>({s.type})</small>
                   </label>
-                  <button onClick={() => deleteSource(s)} disabled={busy}>Xóa</button>
+                  <button onClick={() => deleteSource(s)} disabled={!!busy}>Xóa</button>
                 </li>
               ))}
               {sources.length === 0 && <li className="muted">Chưa có nguồn.</li>}
@@ -211,7 +213,8 @@ export default function App() {
         <div className="messages">
           {messages.map((m) => (
             <div key={m.id} className={`message ${m.role}`}>
-              <b>{m.role === "user" ? "Bạn" : "Trợ lý"}:</b> {m.content}
+              <b>{m.role === "user" ? "Bạn" : "Trợ lý"}:</b>
+              <AnswerText text={m.content} />
               <div>
                 {m.citations.map((c, i) => (
                   <button key={c.chunk_id} className="citation" onClick={() => openCitation(c)}>
@@ -221,7 +224,7 @@ export default function App() {
               </div>
             </div>
           ))}
-          {busy && <p className="muted">Đang xử lý...</p>}
+          {busy && <p className="muted">{busy}</p>}
         </div>
 
         <form onSubmit={sendQuestion} className="row">
@@ -245,4 +248,31 @@ export default function App() {
       </aside>
     </div>
   );
+}
+
+// Hiện câu trả lời theo từng dòng (HTML mặc định gộp hết xuống dòng thành một khối).
+// Dấu cách đầu dòng = mức thụt lề; dòng danh sách ("- ", "1. ") thụt lề treo: dòng bị ngắt vẫn thẳng hàng.
+function AnswerText({ text }) {
+  return text.split("\n").map((line, i) => {
+    const indent = line.length - line.trimStart().length;
+    const isItem = /^\s*([-•*]|\d+[.)])\s/.test(line);
+    return (
+      <div key={i} className={isItem ? "line item" : "line"} style={{ marginLeft: `${indent * 0.4}em` }}>
+        {line.trim() ? <MathText text={line.trim()} /> : "\u00a0" /* dòng trống vẫn chiếm chỗ để tách các phần */}
+      </div>
+    );
+  });
+}
+
+// Vẽ công thức LaTeX trong câu trả lời: $...$ nằm trong dòng, $$...$$ đứng riêng (căn giữa).
+// split với nhóm bắt (...) giữ lại cả phần công thức trong mảng kết quả: chữ thường, công thức, chữ thường...
+// katex.renderToString tự escape nội dung và mặc định chặn lệnh nguy hiểm (\href...), nên chèn HTML an toàn.
+function MathText({ text }) {
+  return text.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).map((part, i) => {
+    if (!/^\$.+\$$/.test(part)) return part;
+    const display = part.startsWith("$$");
+    const tex = display ? part.slice(2, -2) : part.slice(1, -1);
+    const html = katex.renderToString(tex, { displayMode: display, throwOnError: false }); // LaTeX sai -> hiện chữ đỏ, không crash
+    return <span key={i} dangerouslySetInnerHTML={{ __html: html }} />;
+  });
 }

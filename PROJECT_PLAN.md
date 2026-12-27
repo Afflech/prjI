@@ -33,6 +33,7 @@ Mini NotebookLM la web app phuc vu hoc tap theo mo hinh source-grounded Q&A:
 - 2026-12-27: refactor toi gian de de giai thich khi van dap (xem muc 8). Bo
   OCR fallback va OpenAI-compatible embedding provider; chi giu hash embedding
   offline.
+- 2026-12-28: thay hash embedding bang BM25 + stopword (xem muc 9).
 
 ## 3. README target
 
@@ -44,9 +45,9 @@ Noi dung README target:
 - Ten du an: Mini NotebookLM.
 - Mo ta ngan: Project I web app cho source-grounded study Q&A.
 - Stack target:
-  - Backend: FastAPI, SQLite, local hash embeddings (offline).
+  - Backend: FastAPI, SQLite, retrieval offline.
   - Frontend: React + Vite.
-  - Retrieval: chunking with overlap, hash embedding, cosine bang Python thuan.
+  - Retrieval: chunking with overlap, BM25 + stopword bang Python thuan.
 - Run target sau khi co code:
   - Manual backend bang virtualenv va `uvicorn app.main:app --reload --port 8000`.
   - Manual frontend bang `npm install` va `npm run dev`.
@@ -229,8 +230,8 @@ Acceptance:
 
 ### Phase 6 - Evaluation va demo release
 
-Trang thai: Done (2026-12-27) cho phan offline; Docker/E2E/Gemini live con ton
-dong o Phase 4/5 vi can mang.
+Trang thai: Done (2026-12-27). Cai thien sau khi dung that (2026-12-28): muc 9, 10
+va `reports/phase-6-followup.md`.
 
 Muc tieu:
 
@@ -260,6 +261,7 @@ Tien do 2026-12-27:
   paraphrase 88%), Hit@1 71%, MRR 0.82.
 - Bao cao: `reports/phase-6-eval.md`. Checklist demo + ton dong:
   `docs/demo-checklist.md`. Regression test: `backend/tests/test_eval.py`.
+- 2026-12-28 doi sang BM25: Hit@1 93%, Hit@3 100%, MRR 0.96 (muc 9).
 
 ## 5. Quy uoc update va audit
 
@@ -321,4 +323,52 @@ Tai lieu on van dap giu rieng o may ca nhan, khong dua len git.
 - Frontend gom con `App.jsx` + `api.js`, CSS co ban.
 - Validation luc refactor: `pytest backend/tests` 18 passed; `npm run build` pass;
   smoke API qua Vite proxy pass. Sau do (2026-12-27/28): E2E 2 passed, Docker
-  healthy, Gemini that OK; test hien tai 28 passed (xem `docs/mvp-smoke-test.md`).
+  healthy, Gemini that OK; test hien tai 42 passed (xem `docs/mvp-smoke-test.md`).
+
+## 9. Cai thien retrieval va chay local (2026-12-28)
+
+Ly do: user test that voi PDF bai giang tieng Anh, cau tra loi te: (1) backend
+local chay mock vi `scripts/backend.sh` khong doc `.env`; (2) hash embedding tinh
+tu pho bien ("the") ngang tu khoa nen lay sai chunk.
+
+- `retrieval.py`: bo `embed()`/`cosine()` (hash crc32), thay bang `keywords()`
+  (bo stopword Anh/Viet) + `bm25_scores()` (IDF, K1 = 1.5, B = 0.75).
+- `db.py`: bo cot `chunks.embedding`; them `SCHEMA_VERSION = 2` luu trong
+  `PRAGMA user_version`; DB cu tu nang cap (`ALTER TABLE chunks DROP COLUMN
+  embedding`), giu nguyen notebook/source/lich su chat.
+- `scripts/backend.sh`: tu nap `.env` neu co; bien dat tren dong lenh duoc uu tien.
+  Test/E2E van ep `LLM_PROVIDER=mock`.
+- Eval: Hit@1 71% -> 93%, Hit@3 96% -> 100%, MRR 0.82 -> 0.96.
+- Van con: khong hieu dong nghia, khong hoi cheo ngon ngu (hoi tieng Viet tren
+  tai lieu tieng Anh), ky hieu toan trong PDF co the mat do font.
+
+## 10. Gan NotebookLM hon: Gemini doc PDF + long context (2026-12-28)
+
+Ly do: user test voi slide bai giang that (Lec09.2-DCT.pdf: 54 trang, 151 anh,
+pypdf chi lay ~9k ky tu) -> hoi "lecture nay lam gi", "eye diagram la gi" deu
+khong tra loi duoc vi chu chi co tieu de, con noi dung nam trong hinh.
+
+- `llm.gemini_read_pdf()`: khi `LLM_PROVIDER=gemini`, gui nguyen PDF cho Gemini, nhan
+  JSON tung trang (chu + cong thuc + mo ta hinh). Giu so trang de citation dung.
+  Gui ca file 54 trang mot lan bi timeout -> cat moi phan 8 trang, doc 3 phan song
+  song -> bi 429 (gioi han luot/phut) -> doc lan luot tung phan; 429 thi cho dung
+  `retryDelay` Gemini gui kem (toi da 65s), 429 het luot ngay (`PerDay`) bao loi ngay.
+- Free tier user: Gemini 3.6 Flash chi 20 luot/ngay, 5 luot/phut -> doi sang
+  Gemini 3.5 Flash Lite (500 luot/ngay, 15 luot/phut). Them `GEMINI_PDF_PARALLEL`
+  (mac dinh 1) de doc nhieu phan PDF cung luc khi model cho phep.
+- Trinh bay cau tra loi: prompt yeu cau van ban thuan co thut le, khong loi chao,
+  moi y 1-2 nguon (truoc do cau tong quan hien 48 citation); frontend `AnswerText`
+  hien theo dong, thut le treo cho danh sach.
+- Cong thuc toan: prompt yeu cau LaTeX trong `$...$`; frontend ve bang KaTeX
+  (dependency moi duy nhat, user dong y cai).
+- Kiem tra: 42 passed, E2E 2 passed, build OK, eval khong doi. User thu that voi
+  Gemini 3.5 Flash Lite: upload Lec09.2 OK, hoi tong quan + "eye diagram" OK.
+  Chua chay lai Docker runtime sau dot nay (can mang de build lai).
+- Long context: Gemini + tai lieu dang bat <= 120k ky tu -> gui nguyen tai lieu;
+  `keep_cited()` chi giu citation duoc nhac va danh so lai. Lon hon -> RAG (BM25).
+- Upload chay trong thread (`run_in_threadpool`); nginx timeout 900s; UI hien
+  "Dang doc file..." khi upload.
+- Mock khong doi (pypdf + BM25), test offline van chay. Test: 42 passed (them
+  test long context, doc PDF bang Gemini gia lap, loi doc PDF -> 502).
+- Chua test voi Gemini that (user tu thu). Source upload truoc thay doi nay phai
+  upload lai de duoc Gemini doc.

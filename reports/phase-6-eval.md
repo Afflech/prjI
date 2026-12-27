@@ -1,6 +1,6 @@
 # Phase 6 — Báo cáo evaluation retrieval
 
-Ngày: 2026-12-27
+Ngày: 2026-12-27 (hash embedding), cập nhật 2026-12-28 (BM25)
 Chạy lại: `.venv/bin/python eval/run_eval.py` (offline, DB tạm, kết quả lặp lại được)
 
 ## 1. Thiết lập
@@ -20,7 +20,7 @@ Helvetica của PDF không có dấu tiếng Việt.
 **Bộ câu hỏi** (`eval/questions.json`, 28 câu), mỗi câu ghi sẵn file nguồn, trang (nếu có) và
 một cụm từ bằng chứng phải nằm trong chunk đúng:
 - **keyword (20 câu):** câu hỏi dùng từ có trong tài liệu.
-- **paraphrase (8 câu):** diễn đạt bằng từ khác/đồng nghĩa, để đo điểm yếu của hash embedding.
+- **paraphrase (8 câu):** diễn đạt bằng từ khác/đồng nghĩa, để đo điểm yếu của cách so mặt chữ.
 
 **Một citation đúng** khi: đúng file + đúng trang (nếu câu có trang) + chunk chứa cụm bằng chứng.
 
@@ -29,7 +29,28 @@ một cụm từ bằng chứng phải nằm trong chunk đúng:
 - Hit@3: tỉ lệ câu có citation đúng trong 3 citation trả về (UI hiển thị cả 3).
 - MRR: trung bình của 1/vị trí đúng đầu tiên, không có thì tính 0.
 
-## 2. Kết quả
+## 2. Kết quả hiện tại: BM25 + stopword (2026-12-28)
+
+| Nhóm | Số câu | Hit@1 | Hit@3 | MRR |
+|---|---|---|---|---|
+| keyword | 20 | **100%** | **100%** | **1.00** |
+| paraphrase | 8 | 75% | **100%** | 0.85 |
+| **tất cả** | 28 | **93%** | **100%** | **0.96** |
+
+So với hash embedding (mục 3): Hit@1 71% → 93%, Hit@3 96% → 100%, MRR 0.82 → 0.96.
+
+Chỉ còn 2 câu không đứng hạng 1, đều là paraphrase (từ khóa chung với từng chunk, in bằng `keywords()`):
+- #23 "hợp với dãy gần như đã có thứ tự" (đúng ở hạng 2): chunk thắng chung 4 từ
+  (hợp, thuật, thứ, tự), chunk đúng chỉ chung 3 (gần, hợp, thuật).
+- #28 "dữ liệu có bị mất khi mất điện" (đúng ở hạng 3): "điện" không có trong tài liệu; còn lại
+  "dữ liệu", "lưu", "mất" xuất hiện ở nhiều slide nên chunk về chỉ mục thắng.
+
+Các câu trước đây sai vì từ phổ biến (#10, #12, #13: "does", "là", "gì"...) giờ đứng hạng 1 vì
+stopword bị bỏ và IDF hạ điểm từ phổ biến. Câu paraphrase #21, #22, #27 lên hạng 1 nhờ các từ còn
+chung với đáp án ("cân", "cây"; "chia"; "bảng", "nhanh"), nhưng #21 thắng rất sát (8.85 so với 8.78):
+BM25 vẫn chỉ so mặt chữ, hỏi bằng từ hoàn toàn khác tài liệu thì vẫn trượt.
+
+## 3. Kết quả cũ: hash embedding (2026-12-27, để so sánh)
 
 | Nhóm | Số câu | Hit@1 | Hit@3 | MRR |
 |---|---|---|---|---|
@@ -37,7 +58,7 @@ một cụm từ bằng chứng phải nằm trong chunk đúng:
 | paraphrase | 8 | 38% | 88% | 0.54 |
 | **tất cả** | 28 | 71% | **96%** | 0.82 |
 
-Chi tiết từng câu:
+Chi tiết từng câu (hash embedding):
 
 | # | Loại | Câu hỏi | Kỳ vọng | Vị trí đúng | Top 1 trả về |
 |---|---|---|---|---|---|
@@ -70,7 +91,7 @@ Chi tiết từng câu:
 | 27 | paraphrase | Làm sao để câu SELECT chạy nhanh hơn trên bảng lớn? | co-so-du-lieu.pptx tr.4 | 3 | co-so-du-lieu.pptx tr.1 |
 | 28 | paraphrase | Dữ liệu đã lưu có bị mất khi mất điện không? | co-so-du-lieu.pptx tr.3 | 3 | cau-truc-du-lieu.md |
 
-## 3. Phân tích lỗi
+## 4. Phân tích lỗi của hash embedding (lý do chuyển sang BM25)
 
 Đã in top 3 và các từ chung giữa câu hỏi và chunk cho mọi câu không đứng hạng 1. Có 4 nguyên nhân:
 
@@ -83,28 +104,27 @@ Chi tiết từng câu:
 3. **Tiếng Việt bị tách theo âm tiết.** "phần tử", "cấu trúc", "trường hợp" thành các âm tiết
    rời xuất hiện khắp tài liệu. #21 và #10 đều bị kéo về các chunk nhiều âm tiết chung chung.
 4. **Không hiểu nghĩa.** #21 hỏi "cân **đối**", tài liệu viết "cân **bằng**"; #22 "gộp" và "trộn";
-   #27 "SELECT ... nhanh hơn" và "chỉ mục". Hash embedding chỉ so mặt chữ.
+   #27 "SELECT ... nhanh hơn" và "chỉ mục". Hash embedding (và cả BM25) chỉ so mặt chữ.
 
 Tóm lại: nếu người dùng hỏi bằng từ có trong tài liệu thì luôn tìm ra (Hit@3 = 100%). Hỏi bằng
 từ đồng nghĩa thì vẫn thường nằm trong top 3 nhưng hiếm khi đứng đầu.
 
-## 4. Hướng cải thiện (chưa làm)
+## 5. Hướng cải thiện
 
-| Cách | Sửa nguyên nhân | Chi phí |
+| Cách | Sửa nguyên nhân | Trạng thái |
 |---|---|---|
-| Danh sách stopword hoặc trọng số IDF/BM25 | 1, 2 | Nhỏ: chỉ sửa `retrieval.py`, vẫn offline |
-| Tách từ tiếng Việt (ghép âm tiết thành từ) | 3 | Cần thư viện tách từ |
-| Thay `embed()` bằng model embedding thật | 4 (và 1–3) | Cần model/API, mất tính offline |
+| Stopword + BM25 (IDF, TF bão hòa) | 1, 2 | **Đã làm 2026-12-28** (mục 2) |
+| Tách từ tiếng Việt (ghép âm tiết thành từ) | 3 | Chưa: cần thư viện tách từ |
+| Model embedding thật | 4, và hỏi chéo ngôn ngữ | Chưa: cần model/API, mất tính offline |
 
-Kiến trúc đã tách `embed()`/`search()` riêng nên đổi cách nào cũng không phải sửa API hay UI.
-Chạy lại `eval/run_eval.py` để so trước/sau.
+Chỉ sửa `retrieval.py` (và bỏ cột embedding trong DB); API và UI không đổi.
 
-## 5. Kiểm tra tự động
+## 6. Kiểm tra tự động
 
 `backend/tests/test_eval.py` chạy bộ eval trong pytest và yêu cầu Hit@3 keyword = 100%,
-Hit@3 tổng ≥ 90%, để sửa retrieval mà làm tệ đi thì test báo lỗi.
+Hit@3 tổng ≥ 95%, Hit@1 tổng ≥ 85%, để sửa retrieval mà làm tệ đi thì test báo lỗi.
 
-## 6. Giới hạn của chính phép đo
+## 7. Giới hạn của chính phép đo
 
 - Bộ câu hỏi nhỏ (28 câu) và do người viết tài liệu tự đặt, nên con số chỉ mang tính minh họa.
 - 4 tài liệu khác chủ đề nhau nên chọn đúng **file** dễ; phần khó là chọn đúng **chunk**/trang.

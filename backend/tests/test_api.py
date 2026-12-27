@@ -1,6 +1,8 @@
 """Test toàn bộ luồng qua HTTP API: notebook -> source -> chat -> citation -> evidence."""
 
+import json
 from io import BytesIO
+from unittest.mock import patch
 
 
 def add_text(client, notebook_id, title, content):
@@ -147,3 +149,62 @@ def make_pdf(text: str) -> bytes:
     buffer = BytesIO()
     writer.write(buffer)
     return buffer.getvalue()
+
+
+class FakeGemini:
+    """Giả lập Gemini: trả lời lần lượt các text cho trước, ghi lại prompt đã nhận."""
+
+    def __init__(self, *texts):
+        self.texts, self.prompts = list(texts), []
+
+    def __call__(self, request, timeout):
+        self.prompts.append(json.loads(request.data)["contents"][0]["parts"][-1]["text"])
+        payload = {"candidates": [{"content": {"parts": [{"text": self.texts.pop(0)}]}}]}
+        return FakeResponse(json.dumps(payload).encode())
+
+
+class FakeResponse(BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def use_gemini(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+
+def test_gemini_gets_whole_document_and_cites_only_used(client, notebook, monkeypatch):
+    """Tài liệu nhỏ: gửi mọi đoạn (kể cả không chung từ khóa), chỉ hiện citation được nhắc tới."""
+    add_text(client, notebook["id"], "Trees", "AVL trees rotate to stay balanced.")
+    add_text(client, notebook["id"], "Sorting", "Merge sort splits the array in half.")
+    use_gemini(monkeypatch)
+    gemini = FakeGemini("Bài học nói về cây AVL và sắp xếp trộn [2].")
+    with patch("urllib.request.urlopen", side_effect=gemini):
+        result = ask(client, notebook["id"], "bài này nói gì?")  # không có từ khóa nào khớp tài liệu
+
+    assert "AVL trees rotate" in gemini.prompts[0] and "Merge sort" in gemini.prompts[0]
+    assert result["answer"] == "Bài học nói về cây AVL và sắp xếp trộn [1]."  # [2] được đánh số lại
+    assert [c["source_title"] for c in result["citations"]] == ["Sorting"]
+
+
+def test_gemini_reads_uploaded_pdf(client, notebook, monkeypatch):
+    use_gemini(monkeypatch)
+    pages = json.dumps([{"page": 1, "text": "Bài 9: PAM"}, {"page": 41, "text": "Hình eye diagram của 4-PAM"}])
+    with patch("urllib.request.urlopen", side_effect=FakeGemini(pages, "Eye diagram ở trang 41 [2].")):
+        response = upload(client, notebook["id"], "Lec09.pdf", make_pdf("chi co tieu de"))
+        assert response.status_code == 201
+        result = ask(client, notebook["id"], "eye diagram là gì?")
+
+    assert result["citations"][0]["page"] == 41
+    assert "eye diagram của 4-PAM" in result["citations"][0]["quote"]
+
+
+def test_gemini_pdf_error_returns_502_and_saves_nothing(client, notebook, monkeypatch):
+    use_gemini(monkeypatch)
+    with patch("urllib.request.urlopen", side_effect=FakeGemini("khong phai json")):
+        response = upload(client, notebook["id"], "Lec09.pdf", make_pdf("x"))
+    assert response.status_code == 502
+    assert client.get(f"/api/notebooks/{notebook['id']}/sources").json() == []

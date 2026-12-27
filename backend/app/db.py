@@ -12,6 +12,7 @@ import sqlite3
 from pathlib import Path
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "data" / "app.db"
+SCHEMA_VERSION = 2  # tăng lên mỗi khi đổi cấu trúc bảng (v2: bỏ cột chunks.embedding khi chuyển sang BM25)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS notebooks (
@@ -33,8 +34,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
     page      INTEGER,                      -- số trang PDF / số slide PPTX, NULL nếu không có
-    text      TEXT NOT NULL,
-    embedding TEXT NOT NULL                 -- vector lưu dạng JSON
+    text      TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS messages (
@@ -59,9 +59,19 @@ def connect() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    """Tạo bảng nếu chưa có. Gọi một lần khi server khởi động."""
+    """Tạo bảng nếu chưa có, nâng cấp DB cũ nếu cần. Gọi một lần khi server khởi động.
+
+    PRAGMA user_version là một số nguyên SQLite lưu sẵn trong file DB, dùng để ghi phiên bản schema.
+    """
     db = connect()
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version < 2:
+        # v1 -> v2: bỏ cột embedding (BM25 chỉ cần text). Giữ nguyên notebook, nguồn, lịch sử chat.
+        columns = [row["name"] for row in db.execute("PRAGMA table_info(chunks)")]
+        if "embedding" in columns:
+            db.execute("ALTER TABLE chunks DROP COLUMN embedding")
     db.executescript(SCHEMA)
+    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     db.close()
 
 

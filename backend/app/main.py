@@ -14,12 +14,13 @@ import sqlite3
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import db as database
 from app.ingest import extract_pages, file_type, save_source
-from app.llm import generate_answer
-from app.retrieval import search
+from app.llm import generate_answer, provider
+from app.retrieval import enabled_chunks, fits_full_context, search
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
@@ -129,7 +130,13 @@ async def upload_source(notebook_id: int, filename: str, request: Request, db=De
         raise HTTPException(400, "File rỗng")
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "File quá 10 MB")
-    source_id = save_source(db, notebook_id, filename, kind, extract_pages(kind, data))
+    try:
+        # Chạy trong thread riêng: đọc PDF bằng Gemini mất 1-2 phút, chạy thẳng trong hàm async
+        # sẽ chặn event loop -> cả server không trả lời request nào khác trong lúc đó.
+        pages = await run_in_threadpool(extract_pages, kind, data)
+    except RuntimeError as error:
+        raise HTTPException(502, str(error))
+    source_id = save_source(db, notebook_id, filename, kind, pages)
     return get_or_404(db, "sources", source_id)
 
 
@@ -161,11 +168,19 @@ def delete_source(source_id: int, db=Depends(get_db)):
 
 @app.post("/api/notebooks/{notebook_id}/chat")
 def chat(notebook_id: int, body: ChatIn, db=Depends(get_db)):
-    """1) tìm chunk liên quan  2) LLM sinh câu trả lời  3) lưu cả câu hỏi và câu trả lời."""
+    """1) chọn đoạn tài liệu  2) LLM sinh câu trả lời  3) lưu cả câu hỏi và câu trả lời.
+
+    Gemini + tài liệu nhỏ: gửi NGUYÊN tài liệu (hỏi "bài này nói gì" cũng trả lời được).
+    Còn lại (mock, hoặc tài liệu quá lớn): RAG, chỉ gửi TOP_K đoạn tìm bằng BM25.
+    """
     get_or_404(db, "notebooks", notebook_id)
-    citations = search(db, notebook_id, body.question)
+    chunks = enabled_chunks(db, notebook_id)
+    if provider() == "gemini" and fits_full_context(chunks):
+        candidates = chunks
+    else:
+        candidates = search(db, notebook_id, body.question)
     try:
-        answer = generate_answer(body.question, citations)
+        answer, citations = generate_answer(body.question, candidates)
     except RuntimeError as error:
         raise HTTPException(502, str(error))  # 502 = lỗi từ dịch vụ bên ngoài (LLM)
 
